@@ -1,5 +1,5 @@
 from PySide6 import QtWidgets, QtCore
-from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default, info, warn
 
 from DeskPage.settingDialogCommon import apply_spin_values, make_spin_box
 from Utils.loadResources import (
@@ -180,9 +180,9 @@ class LuckyMoneySpeedSetting(UnsavedGuardMixin, QtWidgets.QDialog):
         if update_lucky_money_setting(setting):
             self._setting = setting
             self._mark_saved()
-            QtWidgets.QMessageBox.information(self, "提示", "兑换速度已保存,下次开始执行任务时生效。")
+            info(self, "提示", "兑换速度已保存,下次开始执行任务时生效。")
         else:
-            QtWidgets.QMessageBox.warning(self, "提示", "保存失败,请检查程序目录是否可写入。")
+            warn(self, "提示", "保存失败,请检查程序目录是否可写入。")
 
     def restore_default(self):
         if not confirm_restore_default(self):

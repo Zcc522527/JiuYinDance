@@ -1,5 +1,5 @@
 from PySide6 import QtWidgets
-from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default, info, warn
 
 from DeskPage.settingDialogCommon import apply_spin_values, make_spin_box
 from Utils.loadResources import (
@@ -39,7 +39,7 @@ class XiaLuXiangFengSetting(UnsavedGuardMixin, QtWidgets.QDialog):
             "档位越高越省时间：极速最快，稳健最不容易出错。\n"
             "匹配战斗后弹出图标的识别速度主要取决于‘每步操作延时’。\n"
             "修改保存后，下一次开始执行任务时生效，无需重启程序。\n"
-            "若提示找不到入口/图标，请用「小工具-素材工具」重新截取模板图。"
+            "若提示找不到入口/图标，请用「工具 → 素材工具（截模板 / 测匹配）」重新截取模板图，补完重启程序。"
         )
         self._label_tip.setWordWrap(True)
 
@@ -141,9 +141,9 @@ class XiaLuXiangFengSetting(UnsavedGuardMixin, QtWidgets.QDialog):
         if update_xia_lu_xiang_feng_setting(setting):
             self._setting = setting
             self._mark_saved()
-            QtWidgets.QMessageBox.information(self, "提示", "狭路相逢配置已保存，下次开始执行任务时生效。")
+            info(self, "提示", "狭路相逢配置已保存，下次开始执行任务时生效。")
         else:
-            QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
+            warn(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
         """恢复默认配置"""

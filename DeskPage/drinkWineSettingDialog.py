@@ -13,7 +13,7 @@ import os
 import cv2
 from numpy import fromfile
 from PySide6 import QtWidgets
-from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default, info, warn
 
 from DeskPage.settingDialogCommon import make_int_spin, make_spin_box
 from Utils.loadResources import (
@@ -243,9 +243,9 @@ class DrinkWineSetting(UnsavedGuardMixin, QtWidgets.QDialog):
         if update_drink_wine_setting(_setting):
             self._setting = _setting
             self._mark_saved()
-            QtWidgets.QMessageBox.information(self, "提示", "喝酒配置已保存，下次开始执行任务时生效。")
+            info(self, "提示", "喝酒配置已保存，下次开始执行任务时生效。")
         else:
-            QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
+            warn(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
         """恢复默认配置"""

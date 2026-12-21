@@ -601,7 +601,7 @@ class FindButton:
         if prev and (abs(prev[0] - width) > 4 or abs(prev[1] - height) > 4):
             return (f"游戏窗口客户区尺寸变了（{prev[0]}x{prev[1]} → {width}x{height}），"
                     f"团练图标是按旧尺寸截的，可能识别不到；"
-                    f"请用「小工具-素材工具」按当前窗口重新截取一次图标")
+                    f"请用「工具 → 素材工具（截模板 / 测匹配）」按当前窗口重新截取一次图标")
         return ""
 
     def note_frame_size(self, width: int, height: int):

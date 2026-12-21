@@ -77,18 +77,21 @@ class TaskActivity(QtWidgets.QWidget):
         self.input_line_express_transportation.setToolTip("押镖循环执行次数，请填 1 或更大的整数（留空或 0 不会开始）")
         self.input_line_express_transportation.setValidator(QIntValidator())  # 设置整数验证器
 
-        push_button_express_transportation = QtWidgets.QPushButton("编辑技能", self)
         self.radio_express_transportation = QtWidgets.QRadioButton(TaskEnum.express_transportation.value, self)
+        push_button_express_transportation = QtWidgets.QPushButton("编辑技能", self)
 
-        _lay_out_activity_widget = QtWidgets.QHBoxLayout(self)
+        _lay_out_activity_widget = QtWidgets.QHBoxLayout()
+        _lay_out_activity_widget.setContentsMargins(2, 4, 2, 4)
+        _lay_out_activity_widget.addWidget(self.radio_express_transportation)
+        _lay_out_activity_widget.addSpacing(12)
         _lay_out_activity_widget.addWidget(_label_express_transportation_run_number)
         _lay_out_activity_widget.addWidget(self.input_line_express_transportation)
-        _lay_out_activity_widget.addWidget(push_button_express_transportation)
-        _lay_out_activity_widget.addWidget(self.radio_express_transportation)
         _lay_out_activity_widget.addStretch(1)
+        _lay_out_activity_widget.addWidget(push_button_express_transportation)
 
         push_button_express_transportation.clicked.connect(self.open_skill_setting)
         _lay_out_activity_outer = QtWidgets.QVBoxLayout(self)
+        _lay_out_activity_outer.setContentsMargins(0, 0, 0, 0)
         _lay_out_activity_outer.addLayout(_lay_out_activity_widget)
         _lay_out_activity_outer.addStretch(1)
 
@@ -108,8 +111,7 @@ class TaskOther(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
 
-        self.widget_world_market = AutoWorldMarket()
-        self.widget_world_market.raise_()  # 将窗口置于最前（如果需要）
+        self.widget_world_market = AutoWorldMarket(self)
 
         self.radio_button_game_pic_screen = QtWidgets.QRadioButton(TaskEnum.game_pic_screen.value, self)
         self.radio_express_auto_buy = QtWidgets.QRadioButton(TaskEnum.world_market.value, self)
@@ -128,64 +130,46 @@ class TaskOther(QtWidgets.QWidget):
         self._push_drink_wine_setting = QtWidgets.QPushButton("喝酒设置", self)
         self._push_day_study_setting = QtWidgets.QPushButton("演练技能", self)
         self._push_world_market_setting = QtWidgets.QPushButton("竞拍设置", self)
-        for _btn in (self._push_lingxiao_setting, self._push_auto_skill_setting,
-                     self._push_auto_clicker_setting, self._push_drink_wine_setting,
-                     self._push_day_study_setting, self._push_world_market_setting):
-            _btn.setMinimumHeight(26)
-            _btn.setMaximumWidth(88)
+        _inline_buttons = (self._push_lingxiao_setting, self._push_auto_skill_setting,
+                           self._push_auto_clicker_setting, self._push_drink_wine_setting,
+                           self._push_day_study_setting, self._push_world_market_setting)
+        for _btn in _inline_buttons:
+            _btn.setFixedHeight(24)
+            _btn.setFixedWidth(82)
+            _btn.setObjectName("inlineSettingButton")
 
-        _lay_out_other_widget_line_1 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_1.addWidget(self.radio_button_game_pic_screen)
-        _lay_out_other_widget_line_1.addWidget(self.radio_day_study_skill)
-        _lay_out_other_widget_line_1.addWidget(self._push_day_study_setting)
-        _lay_out_other_widget_line_1.addStretch(1)
-
-        _lay_out_other_widget_line_2 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_2.addWidget(self.radio_express_auto_buy)
-        _lay_out_other_widget_line_2.addWidget(self._push_world_market_setting)
-        _lay_out_other_widget_line_2.addStretch(1)
-
-        _lay_out_other_widget_line_3 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_3.addWidget(self.radio_challenge_point_2_book)
-        _lay_out_other_widget_line_3.addWidget(self.radio_get_all_goods)
-        _lay_out_other_widget_line_3.addStretch(1)
-
-        _lay_out_other_widget_line_4 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_4.addWidget(self.radio_auto_open_bag)
-        _lay_out_other_widget_line_4.addWidget(self.radio_xia_lu_xiang_feng)
-        _lay_out_other_widget_line_4.addStretch(1)
-
-        _lay_out_other_widget_line_5 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_5.addWidget(self.radio_auto_skill)
-        _lay_out_other_widget_line_5.addWidget(self._push_auto_skill_setting)
-        _lay_out_other_widget_line_5.addStretch(1)
-
-        _lay_out_other_widget_line_6 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_6.addWidget(self.radio_auto_clicker)
-        _lay_out_other_widget_line_6.addWidget(self._push_auto_clicker_setting)
-        _lay_out_other_widget_line_6.addStretch(1)
-
-        # 凌霄城单人挑战(幽灵键鼠连击)
-        _lay_out_other_widget_line_7 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_7.addWidget(self.radio_lingxiao_city)
-        _lay_out_other_widget_line_7.addWidget(self._push_lingxiao_setting)
-        _lay_out_other_widget_line_7.addStretch(1)
-
-        # 自动喝酒(练酒量)
-        _lay_out_other_widget_line_8 = QtWidgets.QHBoxLayout()
-        _lay_out_other_widget_line_8.addWidget(self.radio_drink_wine)
-        _lay_out_other_widget_line_8.addWidget(self._push_drink_wine_setting)
-        _lay_out_other_widget_line_8.addStretch(1)
-
+        # 两列单选 + 右对齐设置按钮：行高固定 24px、不换行不重叠，340x600 下也能完整显示
         _lay_out_other_widget = QtWidgets.QVBoxLayout(self)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_1)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_2)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_3)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_4)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_5)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_6)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_7)
-        _lay_out_other_widget.addLayout(_lay_out_other_widget_line_8)
+        _lay_out_other_widget.setContentsMargins(2, 2, 2, 2)
+        _lay_out_other_widget.setSpacing(0)
+        _grid_other = QtWidgets.QGridLayout()
+        _grid_other.setContentsMargins(0, 0, 0, 0)
+        _grid_other.setHorizontalSpacing(4)
+        _grid_other.setVerticalSpacing(0)
+        _grid_other.setColumnStretch(0, 1)
+        _grid_other.setColumnStretch(1, 1)
+        _align_radio = QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter
+        _align_btn = QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter
+
+        # 每行：(行号, 左侧单选, 并排单选或 None, 右侧设置按钮或 None, 左侧单选是否跨两列)
+        _rows = [
+            (0, self.radio_button_game_pic_screen, self.radio_day_study_skill, self._push_day_study_setting, False),
+            (1, self.radio_express_auto_buy, None, self._push_world_market_setting, True),
+            (2, self.radio_challenge_point_2_book, self.radio_get_all_goods, None, False),
+            (3, self.radio_auto_open_bag, self.radio_xia_lu_xiang_feng, None, False),
+            (4, self.radio_auto_skill, None, self._push_auto_skill_setting, True),
+            (5, self.radio_auto_clicker, None, self._push_auto_clicker_setting, True),
+            (6, self.radio_lingxiao_city, None, self._push_lingxiao_setting, True),
+            (7, self.radio_drink_wine, None, self._push_drink_wine_setting, True),
+        ]
+        for _row, _left, _right, _btn, _span in _rows:
+            _grid_other.addWidget(_left, _row, 0, 1, 2 if _span else 1, _align_radio)
+            if _right is not None:
+                _grid_other.addWidget(_right, _row, 1, _align_radio)
+            if _btn is not None:
+                _grid_other.addWidget(_btn, _row, 2, _align_btn)
+            _grid_other.setRowMinimumHeight(_row, 24)
+        _lay_out_other_widget.addLayout(_grid_other)
         _lay_out_other_widget.addStretch(1)
 
         # 设置入口挂在各自任务行里，选任务本身不再弹窗
@@ -244,13 +228,14 @@ class TaskOther(QtWidgets.QWidget):
 
     def open_world_market(self):
         """
-        打开世界竞拍设置
+        打开世界竞拍设置（全程序唯一一份价格表；已打开时不重载，避免丢掉未保存的修改）
         :return:
         """
-        try:
-            self.widget_world_market.load_product_price()
-        except Exception:
-            pass
+        if not self.widget_world_market.isVisible():
+            try:
+                self.widget_world_market.load_product_price()
+            except Exception:
+                pass
         self.widget_world_market.show()
         self.widget_world_market.raise_()
         self.widget_world_market.activateWindow()
@@ -265,12 +250,18 @@ class TaskLifeWork(QtWidgets.QWidget):
         # 物资采集
         _label_goods_point_selected = QtWidgets.QLabel("执行路线 ")
         self.combo_box_goods_point_selected = QtWidgets.QComboBox()
+        self._push_map_goods_point_setting = QtWidgets.QPushButton("编辑路线", self)
+        self._push_map_goods_point_setting.setToolTip("打开采集坐标表格，调整路线与坐标")
+        self._push_map_goods_point_setting.clicked.connect(self.open_map_goods_point)
         self.radio_button_map_goods_get = QtWidgets.QRadioButton(TaskEnum.map_goods_get.value, self)
 
         _lay_out_good_get_widget = QtWidgets.QHBoxLayout()
+        _lay_out_good_get_widget.setContentsMargins(2, 4, 2, 4)
         _lay_out_good_get_widget.addWidget(_label_goods_point_selected)
         _lay_out_good_get_widget.addWidget(self.combo_box_goods_point_selected, QtCore.Qt.AlignmentFlag.AlignLeft)
+        _lay_out_good_get_widget.addWidget(self._push_map_goods_point_setting)
         _lay_out_good_get_widget.addWidget(self.radio_button_map_goods_get)
+        _lay_out_good_get_widget.addStretch(1)
 
         _label_farmer_number = QtWidgets.QLabel("种植次数 (0:自动判断)")
         self.input_line_farmer_number = QtWidgets.QSpinBox()
@@ -302,6 +293,15 @@ class TaskLifeWork(QtWidgets.QWidget):
         self._update_combox_map_goods_point()
 
         self.combo_box_goods_point_selected.currentTextChanged.connect(self._update_selected_line_name)
+
+    def open_map_goods_point(self):
+        """打开采集坐标设置表格"""
+        from DeskPage.menu_action_map_point_page import MapPointTable
+        _dialog = MapPointTable(self)
+        _dialog.load_map_goods_point_table()
+        _dialog.show()
+        _dialog.raise_()
+        _dialog.activateWindow()
 
     def _update_combox_map_goods_point(self):
         """

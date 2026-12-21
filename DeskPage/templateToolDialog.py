@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 from PySide6 import QtWidgets, QtGui, QtCore
 from PySide6.QtCore import Qt, Signal
+from DeskPage.dialog_safety import info, warn
 
 from Utils.FindWindowsImage import WindowsHandle, WindowsCapture
 from Utils.ImageUtils.FindImageTemplate import find_all_template
@@ -534,23 +535,23 @@ class TemplateToolDialog(QtWidgets.QDialog):
         """截取所选窗口的画面"""
         hwnd = self._combo_hwnd.currentData()
         if hwnd is None:
-            QtWidgets.QMessageBox.warning(self, "提示", "请先选择一个游戏窗口。")
+            warn(self, "提示", "请先选择一个游戏窗口。")
             return
         # 先激活窗口，保证截到的是当前画面
         if not self._windows_opt.activate_windows(hwnd):
-            QtWidgets.QMessageBox.warning(
+            warn(
                 self, "提示",
                 "无法把游戏窗口切到前台。\n请手动点一下游戏窗口，再回来点“截取游戏画面”。")
             return
         time.sleep(0.25)
         cap = self._capture.capture(hwnd)
         if cap is None:
-            QtWidgets.QMessageBox.warning(
+            warn(
                 self, "提示",
                 "截图失败：请确认游戏窗口没有被最小化，并且已经显示在屏幕上。")
             return
         if self._capture.frame_is_blank(cap.pic_content):
-            QtWidgets.QMessageBox.warning(
+            warn(
                 self, "提示",
                 "截到的画面是一片黑（游戏可能还在读条，或窗口被完全遮挡）。\n"
                 "请把游戏画面显示出来后再截一次。")
@@ -591,7 +592,7 @@ class TemplateToolDialog(QtWidgets.QDialog):
     def save_template(self):
         """把框选区域保存为模板图"""
         if self._frame is None or self._selection is None:
-            QtWidgets.QMessageBox.warning(self, "提示", "请先截取画面并框选区域。")
+            warn(self, "提示", "请先截取画面并框选区域。")
             return
 
         filename = self._line_custom.text().strip() or self._combo_target.currentData()
@@ -603,7 +604,7 @@ class TemplateToolDialog(QtWidgets.QDialog):
         # 通道顺序当错（cv2 存的是 RGBA，按 BGR 解释就 R/B 互换），匹配度会莫名偏低
         crop = self._frame[y1:y2, x1:x2, :3]
         if crop.size == 0:
-            QtWidgets.QMessageBox.warning(self, "提示", "选区太小，请重新框选。")
+            warn(self, "提示", "选区太小，请重新框选。")
             return
 
         save_dir = self._template_dir()
@@ -615,7 +616,7 @@ class TemplateToolDialog(QtWidgets.QDialog):
                 raise IOError("编码失败")
             buf.tofile(save_path)
         except Exception as exc:
-            QtWidgets.QMessageBox.critical(self, "保存失败", f"写入失败：{exc}")
+            warn(self, "保存失败", f"写入失败：{exc}")
             return
 
         self._text_result.setPlainText(
@@ -635,7 +636,7 @@ class TemplateToolDialog(QtWidgets.QDialog):
     def test_match(self):
         """对当前截图逐个模板做匹配测试"""
         if self._frame is None:
-            QtWidgets.QMessageBox.warning(self, "提示", "请先截取画面。")
+            warn(self, "提示", "请先截取画面。")
             return
 
         save_dir = self._template_dir()

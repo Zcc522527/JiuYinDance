@@ -67,7 +67,7 @@ class AutoSkillQth(QThread):
         start_delay: float = setting.get("start_delay", 5.0)
 
         if not skill_keys:
-            self.sin_out.emit("未配置技能按键，请先在“小工具-自动技能设置”里添加技能按键。")
+            self.sin_out.emit("未配置技能按键，请先在「设置 → 自动技能设置」里添加技能按键。")
             self.sin_run_status.emit(False)
             self.mutex.unlock()
             return None

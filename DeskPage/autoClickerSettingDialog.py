@@ -1,5 +1,5 @@
 from PySide6 import QtWidgets
-from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default, info, warn
 
 from Utils.loadResources import (
     DEFAULT_AUTO_CLICKER_SETTING,
@@ -235,10 +235,10 @@ class AutoClickerSetting(UnsavedGuardMixin, QtWidgets.QDialog):
             self._mark_saved()
             # 界面同步成实际保存的值，免得看到的和存进去的不一致
             self.load_setting()
-            QtWidgets.QMessageBox.information(self, "提示",
+            info(self, "提示",
                                              "鼠标连点配置已保存，下次开始任务时生效。" + hint)
         else:
-            QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
+            warn(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
         """恢复默认配置"""

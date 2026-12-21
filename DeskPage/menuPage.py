@@ -1,8 +1,8 @@
-import configparser
 import os
 import subprocess
 
 from PySide6 import QtWidgets, QtGui, QtCore
+from DeskPage.dialog_safety import ask_yes_no, info, warn
 
 from DeskPage.MarkdownViewer import MarkdownViewer
 from DeskPage.menu_action_map_point_page import MapPointTable
@@ -12,6 +12,7 @@ from DeskPage.openBagSettingDialog import OpenBagPickupSetting
 from DeskPage.xiaLuXiangFengDialog import XiaLuXiangFengSetting
 from DeskPage.templateToolDialog import TemplateToolDialog
 from Utils.version import APP_TITLE, UPDATE_NOTES_TEXT
+from Utils.appConfigStore import read_ini_value, write_ini_value
 
 
 class MenuUI(QtWidgets.QMenuBar):
@@ -120,27 +121,14 @@ class MenuUI(QtWidgets.QMenuBar):
             QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
 
     def _read_dpi_mode(self) -> int:
-        config = configparser.ConfigParser(interpolation=None)
+        raw = read_ini_value("app_config.ini", "display", "dpi_mode", "0")
         try:
-            if os.path.exists("app_config.ini"):
-                config.read("app_config.ini", encoding="utf-8")
-                return config.getint("display", "dpi_mode", fallback=0)
+            return int(str(raw).strip())
         except Exception:
-            pass
-        return 0
+            return 0
 
     def _write_dpi_mode(self, mode: int):
-        config = configparser.ConfigParser(interpolation=None)
-        if os.path.exists("app_config.ini"):
-            try:
-                config.read("app_config.ini", encoding="utf-8")
-            except Exception:
-                pass
-        if not config.has_section("display"):
-            config.add_section("display")
-        config.set("display", "dpi_mode", str(int(mode)))
-        with open("app_config.ini", "w", encoding="utf-8") as f:
-            config.write(f)
+        write_ini_value("app_config.ini", "display", "dpi_mode", str(int(mode)))
 
     def _refresh_dpi_action_text(self):
         mode = self._read_dpi_mode()
@@ -151,21 +139,19 @@ class MenuUI(QtWidgets.QMenuBar):
         current = self._read_dpi_mode()
         target = 0 if current == 2 else 2
         target_name = "经典模式" if target == 0 else "极致模式（不推荐，鼠标相关功能可能失效）"
-        answer = QtWidgets.QMessageBox.question(
-            self, "界面缩放模式",
-            f"当前为 {'极致模式' if current == 2 else '经典模式'}。\n\n"
-            f"切换为【{target_name}】？\n"
-            "需要与游戏「游戏设置 → 游戏窗口缩放设置」保持一致；写入 app_config.ini，重启程序后生效。",
-            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
-            QtWidgets.QMessageBox.StandardButton.No)
-        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
+        if not ask_yes_no(
+                self, "界面缩放模式",
+                f"当前为 {'极致模式' if current == 2 else '经典模式'}。\n\n"
+                f"切换为【{target_name}】？\n"
+                "需要与游戏「游戏设置 → 游戏窗口缩放设置」保持一致；写入 app_config.ini，重启程序后生效。",
+                yes_text="切换", no_text="取消"):
             return
         try:
             self._write_dpi_mode(target)
             self._refresh_dpi_action_text()
-            QtWidgets.QMessageBox.information(self, "界面缩放模式", "已保存，重启程序后生效。")
+            info(self, "界面缩放模式", "已保存，重启程序后生效。")
         except Exception as exc:
-            QtWidgets.QMessageBox.warning(self, "界面缩放模式", f"保存失败：{exc}")
+            warn(self, "界面缩放模式", f"保存失败：{exc}")
 
     def clean_screen_pic_cache(self):
         """清理截图缓存（保留最近 3 天），截图目录会越用越大"""
@@ -173,7 +159,7 @@ class MenuUI(QtWidgets.QMenuBar):
 
         base = os.path.join(os.getcwd(), "JiuYinScreenPic")
         if not os.path.isdir(base):
-            QtWidgets.QMessageBox.information(self, "清理截图", "没有找到截图目录。")
+            info(self, "清理截图", "没有找到截图目录。")
             return
 
         keep_seconds = 3 * 24 * 3600
@@ -192,15 +178,13 @@ class MenuUI(QtWidgets.QMenuBar):
                     total += st.st_size
 
         if not old_files:
-            QtWidgets.QMessageBox.information(self, "清理截图", "最近 3 天的截图缓存不多，无需清理。")
+            info(self, "清理截图", "最近 3 天的截图缓存不多，无需清理。")
             return
 
-        answer = QtWidgets.QMessageBox.question(
-            self, "清理截图",
-            f"将删除 {len(old_files)} 个 3 天前的旧截图，约 {total / 1024 / 1024:.0f} MB。\n是否继续？",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-            QtWidgets.QMessageBox.No)
-        if answer != QtWidgets.QMessageBox.Yes:
+        if not ask_yes_no(
+                self, "清理截图",
+                f"将删除 {len(old_files)} 个 3 天前的旧截图，约 {total / 1024 / 1024:.0f} MB。\n是否继续？",
+                yes_text="清理", no_text="取消"):
             return
 
         removed = 0
@@ -216,7 +200,7 @@ class MenuUI(QtWidgets.QMenuBar):
                     os.rmdir(dp)
             except OSError:
                 pass
-        QtWidgets.QMessageBox.information(
+        info(
             self, "清理截图", f"已删除 {removed} 个文件，释放约 {total / 1024 / 1024:.0f} MB。")
 
     def open_log_dir(self):
@@ -295,10 +279,16 @@ class MenuUI(QtWidgets.QMenuBar):
         _dialog.exec()
 
     def open_world_market_setting(self):
-        """世界竞拍价格表（单例窗口，避免重复打开多个）"""
+        """世界竞拍价格表：复用主窗口「其他」页唯一的那一份表格，避免两份价格互相覆盖。"""
+        win = self.window()
+        task_other = getattr(getattr(win, "task_tab_windows", None), "task_other", None)
+        if task_other is not None:
+            task_other.open_world_market()
+            return
+        # 兜底（菜单被独立持有、拿不到主窗口时）：仍然只保留一个实例
         from DeskPage.worldMarket import AutoWorldMarket
         if self._world_market_window is None:
-            self._world_market_window = AutoWorldMarket()
+            self._world_market_window = AutoWorldMarket(self)
         try:
             self._world_market_window.load_product_price()
         except Exception:

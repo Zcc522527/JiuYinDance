@@ -1,5 +1,5 @@
-from PySide6.QtWidgets import QApplication, QWidget, QHBoxLayout, QCheckBox
-from PySide6 import QtWidgets
+from PySide6.QtWidgets import QApplication, QWidget, QGridLayout, QCheckBox
+from PySide6 import QtWidgets, QtCore
 from PySide6.QtCore import Qt
 
 
@@ -9,13 +9,21 @@ from PySide6.QtCore import Qt
 
 
 class MonitorWindowsPage(QWidget):
-    """一次获取窗口结果对应一个页面；复选框列表归实例所有，刷新不会残留旧控件。"""
+    """一次获取窗口结果对应一个页面；复选框列表归实例所有，刷新不会残留旧控件。
+
+    每行最多 4 个复选框自动换行，6 个以上窗口也不会把标签压成「窗口:」或撑大主窗口最小宽度。
+    """
+    selection_changed = QtCore.Signal()
+
+    COLUMNS = 4
 
     def __init__(self, items: list):
         super().__init__()
         self.checkbox_list: list = []
-        self.lay_out_windows_hwnd_list = QHBoxLayout(self)
-        self.lay_out_windows_hwnd_list.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.lay_out_windows_hwnd_list = QGridLayout(self)
+        self.lay_out_windows_hwnd_list.setContentsMargins(0, 0, 0, 0)
+        self.lay_out_windows_hwnd_list.setHorizontalSpacing(8)
+        self.lay_out_windows_hwnd_list.setVerticalSpacing(2)
         self.update_checkboxes(items)
 
     def clear_checkboxes(self):
@@ -30,7 +38,11 @@ class MonitorWindowsPage(QWidget):
         for item in items:
             checkbox = QCheckBox(str(item), self)
             checkbox.setChecked(True)  # 找到后，默认勾选起来
-            self.lay_out_windows_hwnd_list.addWidget(checkbox)
+            checkbox.setMinimumWidth(checkbox.sizeHint().width())
+            checkbox.toggled.connect(lambda _checked: self.selection_changed.emit())
+            _index = len(self.checkbox_list)
+            _row, _col = divmod(_index, self.COLUMNS)
+            self.lay_out_windows_hwnd_list.addWidget(checkbox, _row, _col, Qt.AlignmentFlag.AlignCenter)
             self.checkbox_list.append(checkbox)
 
     def checked_items(self) -> list:
@@ -41,6 +53,7 @@ class WindowsButton(QWidget):
     """
     获取窗口，测试窗口，开始执行
     """
+    selection_changed = QtCore.Signal()
 
     def __init__(self):
         super().__init__()
@@ -59,9 +72,9 @@ class WindowsButton(QWidget):
         self._lay_out_windows_button.addWidget(self.push_button_test_windows)
         self._lay_out_windows_button.addWidget(self.push_button_run_windows)
 
-        self.__tips_label_game_windows_is_None = QtWidgets.QLabel("未发现游戏窗口，请先打开游戏并进入经典模式")
+        self.__tips_label_game_windows_is_None = QtWidgets.QLabel("未发现游戏窗口：请先打开游戏并进入经典模式")
         self.__tips_label_game_windows_is_None.setObjectName("hintLabel")
-        self.__tips_label_game_windows_is_None.setWordWrap(True)
+        self.__tips_label_game_windows_is_None.setWordWrap(False)
 
         self._monitor_page = None
 
@@ -87,6 +100,7 @@ class WindowsButton(QWidget):
         self._remove_monitor_page()
         if len(_game_windows) > 0:
             self._monitor_page = MonitorWindowsPage(_game_windows)
+            self._monitor_page.selection_changed.connect(self.selection_changed.emit)
             self._lay_out_button_check.addWidget(self._monitor_page)
             self.__tips_label_game_windows_is_None.hide()
         else:

@@ -54,9 +54,11 @@ class StatusBarProcess(QtWidgets.QStatusBar):
     def _refresh_right_text(self):
         if self._task_name:
             _sec = max(0, int(self._elapsed.elapsed() // 1000)) if self._elapsed.isValid() else 0
+            # 紧凑写法：最长任务名「挑战点兑换书页」在 340 宽下也能连同计时完整显示
             self.status_bar_label_right.setText(
-                f"正在执行：{self._task_name} · {_sec // 60:02d}:{_sec % 60:02d}")
-            self.status_bar_label_right.setToolTip(f"正在执行：{self._task_name}，已执行 {self._executed_count} 次")
+                f"▶ {self._task_name}  {_sec // 60:02d}:{_sec % 60:02d}")
+            self.status_bar_label_right.setToolTip(
+                f"正在执行：{self._task_name}，已执行 {self._executed_count} 次")
         else:
             self.status_bar_label_right.setText(f"已执行 {self._executed_count} 次")
             self.status_bar_label_right.setToolTip("")

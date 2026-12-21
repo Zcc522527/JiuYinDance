@@ -21,6 +21,7 @@ QPushButton { min-height: 26px; padding: 4px 10px; border: 1px solid #b9c0cb;
               border-radius: 4px; background: #ffffff; color: #222; }
 QPushButton:hover { background: #eef3fb; border-color: #7da2d6; }
 QPushButton:disabled { color: #9aa1ab; background: #f0f1f3; border-color: #d8dbe0; }
+QPushButton#inlineSettingButton { min-height: 18px; max-height: 18px; padding: 1px 4px; font-size: 9pt; }
 QPushButton#runButton { background: #1f6feb; border-color: #1f6feb; color: #ffffff; font-weight: bold; }
 QPushButton#runButton:hover { background: #1a5fd0; }
 QPushButton#runButton:disabled { background: #c6cedb; border-color: #c6cedb; color: #f4f6f9; }
@@ -65,7 +66,7 @@ class MainUI(QtWidgets.QMainWindow):
         _lay_out_header.addWidget(_version_label)
         _lay_out_header.addStretch(1)
 
-        _hint_label = QtWidgets.QLabel("① 选任务　② 勾游戏窗口　③ 开始执行（鼠标中键可随时停止）")
+        _hint_label = QtWidgets.QLabel("① 选任务　② 勾窗口　③ 开始执行（鼠标中键可停）")
         _hint_label.setObjectName("hintLabel")
         _hint_label.setWordWrap(True)
 

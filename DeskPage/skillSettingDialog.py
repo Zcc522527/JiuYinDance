@@ -1,9 +1,10 @@
 from PySide6 import QtWidgets, QtCore
+from DeskPage.dialog_safety import UnsavedGuardMixin, info
 
 from Utils.loadResources import GetConfig, get_skill_group_list, update_skill_group_list
 
 
-class SkillSetting(QtWidgets.QDialog):
+class SkillSetting(UnsavedGuardMixin, QtWidgets.QDialog):
     """
     技能设置
     """
@@ -80,6 +81,23 @@ class SkillSetting(QtWidgets.QDialog):
         self._skill_selected.currentTextChanged.connect(self._show_table)
 
         self.load_skill_group()
+        self._mark_saved()
+
+    def _collect_setting(self):
+        """当前技能组 + 表格内容快照，用于关闭前判断是否有未保存修改。"""
+        rows = []
+        for row in range(self._skill_table.rowCount()):
+            cells = []
+            for col in range(self._skill_table.columnCount()):
+                if col == 5:
+                    widget = self._skill_table.cellWidget(row, col)
+                    checkbox = widget.findChild(QtWidgets.QCheckBox) if widget is not None else None
+                    cells.append(bool(checkbox.isChecked()) if checkbox is not None else False)
+                else:
+                    item = self._skill_table.item(row, col)
+                    cells.append(item.text() if item is not None else "")
+            rows.append(tuple(cells))
+        return {"group": self._skill_selected.currentText(), "rows": rows}
 
     def del_skill_table_row(self):
         """
@@ -88,7 +106,7 @@ class SkillSetting(QtWidgets.QDialog):
         """
         selected_row = self._skill_table.currentRow()
         if selected_row == 0 and not self._skill_table.selectedItems():
-            QtWidgets.QMessageBox.information(self, '提示', "请选择需要删除的技能")
+            info(self, '提示', "请选择需要删除的技能")
             return False
         self._skill_table.removeRow(selected_row)
         return True
@@ -183,6 +201,7 @@ class SkillSetting(QtWidgets.QDialog):
                 checkbox_layout.addWidget(checkbox)
                 self._skill_table.setCellWidget(row_index, column_index, checkbox_widget)
             row_index += 1
+        self._mark_saved()
 
     def load_skill_table(self, skill_group_name: str = None):
         """
@@ -248,7 +267,8 @@ class SkillSetting(QtWidgets.QDialog):
 
         # 保存所有技能组数据
         update_skill_group_list(_skill_dict=all_skill_groups)
-        QtWidgets.QMessageBox.information(self, '提示', "技能设置已保存，下次开始任务时生效。")
+        self._mark_saved()
+        info(self, '提示', "技能设置已保存，下次开始任务时生效。")
 
 
 if __name__ == '__main__':

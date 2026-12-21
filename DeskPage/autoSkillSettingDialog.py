@@ -1,5 +1,5 @@
 from PySide6 import QtWidgets
-from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default, info, warn
 
 from DeskPage.settingDialogCommon import make_int_spin, make_spin_box
 from Utils.loadResources import (
@@ -159,14 +159,14 @@ class AutoSkillSetting(UnsavedGuardMixin, QtWidgets.QDialog):
         """保存配置"""
         setting = self._collect_setting()
         if not setting["skill_keys"]:
-            QtWidgets.QMessageBox.warning(self, "提示", "请至少填写一个技能按键。")
+            warn(self, "提示", "请至少填写一个技能按键。")
             return
         if update_auto_skill_setting(setting):
             self._setting = setting
             self._mark_saved()
-            QtWidgets.QMessageBox.information(self, "提示", "自动技能配置已保存，下次开始任务时生效。")
+            info(self, "提示", "自动技能配置已保存，下次开始任务时生效。")
         else:
-            QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
+            warn(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
         """恢复默认配置"""

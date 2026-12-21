@@ -1,9 +1,10 @@
 from PySide6 import QtWidgets, QtCore
+from DeskPage.dialog_safety import UnsavedGuardMixin, info
 
 from Utils.loadResources import update_map_goods_point_list, get_map_goods_point_list
 
 
-class MapPointTable(QtWidgets.QDialog):
+class MapPointTable(UnsavedGuardMixin, QtWidgets.QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -52,6 +53,18 @@ class MapPointTable(QtWidgets.QDialog):
         self._button_save_map_goods_point_table.clicked.connect(self.save_map_goods_point_table)
 
         self.init_table()  # 先初始化以下
+        self._mark_saved()
+
+    def _collect_setting(self):
+        """表格全部单元格文本快照，用于关闭前判断是否有未保存修改。"""
+        rows = []
+        for row in range(self._table_map_goods_point.rowCount()):
+            cells = []
+            for col in range(self._table_map_goods_point.columnCount()):
+                item = self._table_map_goods_point.item(row, col)
+                cells.append(item.text() if item is not None else "")
+            rows.append(tuple(cells))
+        return {"rows": rows}
 
     def init_table(self):
         # 填充初始数据（最后一列留空放按钮）
@@ -123,6 +136,7 @@ class MapPointTable(QtWidgets.QDialog):
                 self._table_map_goods_point.setItem(row_index, point_index+1, QtWidgets.QTableWidgetItem(item))
             row_index += 1  # 加一行
         self._update_combox_map_goods_point()
+        self._mark_saved()
 
     def del_map_goods_point_table_row_table_row(self):
         """
@@ -132,7 +146,7 @@ class MapPointTable(QtWidgets.QDialog):
 
         selected_row = self._table_map_goods_point.currentRow()
         if selected_row == 0 and not self._table_map_goods_point.selectedItems():
-            QtWidgets.QMessageBox.information(self, '提示', "请选择需要删除路线")
+            info(self, '提示', "请选择需要删除路线")
             return False
         self._table_map_goods_point.removeRow(selected_row)
         self._update_combox_map_goods_point()
@@ -176,7 +190,7 @@ class MapPointTable(QtWidgets.QDialog):
         :param tips:
         :return:
         """
-        QtWidgets.QMessageBox.information(self, '提示', tips)
+        info(self, '提示', tips)
 
     def __check_table_map_point_line_name(self) -> bool:
         """
@@ -259,6 +273,7 @@ class MapPointTable(QtWidgets.QDialog):
                 self.__show_dialog("路线名不能为空")
                 return None
         update_map_goods_point_list(_map_point_list)
+        self._mark_saved()
         self.__show_dialog("采集路线已保存，下次开始任务时生效")
 
     def _update_combox_map_goods_point(self):

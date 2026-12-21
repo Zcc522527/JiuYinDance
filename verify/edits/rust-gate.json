@@ -1,0 +1,50 @@
+[
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "_RUST_MAX_EFF_PIXELS = 3584",
+    "replace": "_RUST_MAX_EFF_PIXELS = 35840",
+    "why": "放宽有效算力上限，让大模板错误进入 Rust 路径"
+  },
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "    if tw == 64 and eff > 2048:\n        return False\n",
+    "replace": "    if False:\n        return False\n",
+    "why": "移除 64 宽模板例外"
+  },
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "    return ((tw + 63) // 64) * 64 * th",
+    "replace": "    return tw * th",
+    "why": "有效算力改回原始像素数，丢掉 64 字节行对齐"
+  },
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "_RUST_MIN_WORK = 20_000_000",
+    "replace": "_RUST_MIN_WORK = 0",
+    "why": "最小工作量门槛清零，小搜索面积也送 Rust"
+  },
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "    return int(search_pixels) * eff >= _RUST_MIN_WORK",
+    "replace": "    return int(search_pixels) * eff > _RUST_MIN_WORK",
+    "why": "门槛边界从 >= 改为 >，恰好等于门槛时行为改变"
+  },
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "    x1 = max(0, min(x1, sw - 1))",
+    "replace": "    x1 = min(x1, sw - 1)",
+    "why": "去掉下界夹取，负坐标 ROI 不再被修正"
+  },
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "    x2 = max(x1 + 1, min(x2, sw))",
+    "replace": "    x2 = min(x2, sw)",
+    "why": "去掉 x2 非空保护，倒序 ROI 会产生 x2<=x1"
+  },
+  {
+    "file": "Utils/ImageUtils/FindImageTemplate.py",
+    "find": "    y2 = max(y1 + 1, min(y2, sh))",
+    "replace": "    y2 = min(y2, sh)",
+    "why": "去掉 y2 非空保护，倒序 ROI 会产生 y2<=y1"
+  }
+]

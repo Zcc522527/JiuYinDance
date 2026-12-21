@@ -1,16 +1,49 @@
-"""设置对话框通用安全行为：恢复默认前确认、有未保存修改时关闭前确认。"""
+"""设置对话框通用安全行为：中文按钮确认框、恢复默认确认、未保存修改关闭确认。"""
 
 from PySide6 import QtWidgets
 
 
-def confirm(parent, title: str, text: str) -> bool:
-    """默认「否」的确认框，避免回车/误触直接改数据。"""
-    answer = QtWidgets.QMessageBox.question(
-        parent, title, text,
-        QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
-        QtWidgets.QMessageBox.StandardButton.No,
-    )
-    return answer == QtWidgets.QMessageBox.StandardButton.Yes
+def _message_box(parent, title: str, text: str, icon) -> QtWidgets.QMessageBox:
+    box = QtWidgets.QMessageBox(parent)
+    box.setWindowTitle(title)
+    box.setIcon(icon)
+    box.setText(text)
+    return box
+
+
+def ask_yes_no(parent, title: str, text: str, yes_text: str = "确定",
+               no_text: str = "取消", default_yes: bool = False) -> bool:
+    """中文按钮的确认框；默认落在「取消」一侧，回车不会误改数据。"""
+    box = _message_box(parent, title, text, QtWidgets.QMessageBox.Icon.Question)
+    yes_btn = box.addButton(yes_text, QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+    no_btn = box.addButton(no_text, QtWidgets.QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(yes_btn if default_yes else no_btn)
+    box.setEscapeButton(no_btn)
+    box.exec()
+    return box.clickedButton() is yes_btn
+
+
+def info(parent, title: str, text: str):
+    """中文按钮的提示框（「知道了」），替代系统默认的英文 OK。"""
+    box = _message_box(parent, title, text, QtWidgets.QMessageBox.Icon.Information)
+    ok_btn = box.addButton("知道了", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+    box.setDefaultButton(ok_btn)
+    box.setEscapeButton(ok_btn)
+    box.exec()
+
+
+def warn(parent, title: str, text: str):
+    """中文按钮的警告框（「知道了」）。"""
+    box = _message_box(parent, title, text, QtWidgets.QMessageBox.Icon.Warning)
+    ok_btn = box.addButton("知道了", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+    box.setDefaultButton(ok_btn)
+    box.setEscapeButton(ok_btn)
+    box.exec()
+
+
+def confirm(parent, title: str, text: str, yes_text: str = "确定") -> bool:
+    """默认「取消」的确认框，避免回车/误触直接改数据。"""
+    return ask_yes_no(parent, title, text, yes_text=yes_text, no_text="取消", default_yes=False)
 
 
 def confirm_restore_default(parent) -> bool:

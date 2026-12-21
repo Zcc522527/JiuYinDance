@@ -1,3 +1,4 @@
+import os
 import time
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -28,6 +29,7 @@ from DeskFunc.QThTask.QthAutoClicker import AutoClickerQth
 from DeskFunc.QThTask.QthLingXiaoCity import LingXiaoCityQth
 from DeskFunc.QThTask.QthDrinkWine import DrinkWineQth
 from Utils.version import APP_NAME, APP_TITLE
+from Utils.appConfigStore import read_ini_value, write_ini_value
 
 
 _windows_hwnd_save: dict = {}
@@ -56,6 +58,7 @@ class TaskConnect(MainUI):
         self._init_window_options_menu()
         self._init_tray()
         self.task_tab_windows.task_changed.connect(self._on_task_changed)
+        self.windows_get.selection_changed.connect(self._refresh_run_button_state)
         self._init_driver()
         self._init_game_windows_hwnd()
 
@@ -203,18 +206,39 @@ class TaskConnect(MainUI):
         if self._config_menu is None:
             self._config_menu = self.menuBar().addMenu("配置")
         self._config_menu.addSeparator()
+        # 两个窗口偏好写入 app_config.ini，重启后仍保留
+        self._close_to_tray = self._read_ui_flag("close_to_tray", False)
+        self._always_on_top = self._read_ui_flag("always_on_top", False)
         self.action_close_to_tray = QtGui.QAction("关闭时最小化到托盘（任务后台继续）", self)
         self.action_close_to_tray.setCheckable(True)
-        self.action_close_to_tray.setChecked(False)
-        self.action_close_to_tray.toggled.connect(self._on_close_to_tray_toggled)
+        self.action_close_to_tray.setChecked(self._close_to_tray)
         self._config_menu.addAction(self.action_close_to_tray)
         self.action_always_on_top = QtGui.QAction("窗口置顶", self)
         self.action_always_on_top.setCheckable(True)
-        self.action_always_on_top.toggled.connect(self._on_always_on_top_toggled)
+        self.action_always_on_top.setChecked(self._always_on_top)
         self._config_menu.addAction(self.action_always_on_top)
+        self.action_close_to_tray.toggled.connect(self._on_close_to_tray_toggled)
+        self.action_always_on_top.toggled.connect(self._on_always_on_top_toggled)
+        if self._always_on_top:
+            self.setWindowFlag(QtCore.Qt.WindowType.WindowStaysOnTopHint, True)
+
+    @staticmethod
+    def _read_ui_flag(key: str, fallback: bool = False) -> bool:
+        """读取 app_config.ini [ui] 段的布尔开关；文件缺失/损坏时用默认值。"""
+        raw = read_ini_value("app_config.ini", "ui", key, None)
+        if raw is None:
+            return fallback
+        return str(raw).strip().lower() in ("1", "true", "yes", "on")
+
+    @staticmethod
+    def _write_ui_flag(key: str, value: bool) -> bool:
+        """写入 app_config.ini [ui] 段；只改这一个键，保留其他配置与注释。"""
+        return write_ini_value("app_config.ini", "ui", key, "1" if value else "0")
 
     def _on_close_to_tray_toggled(self, checked: bool):
         self._close_to_tray = bool(checked)
+        if not self._write_ui_flag("close_to_tray", self._close_to_tray):
+            self.log_print("保存「关闭时最小化到托盘」设置失败：程序目录不可写入，本次运行仍生效")
         if checked and self._tray is None:
             self.log_print("当前系统不支持系统托盘，无法最小化到托盘")
 
@@ -224,6 +248,8 @@ class TaskConnect(MainUI):
         self.setWindowFlag(QtCore.Qt.WindowType.WindowStaysOnTopHint, self._always_on_top)
         if was_visible:
             self.show()
+        if not self._write_ui_flag("always_on_top", self._always_on_top):
+            self.log_print("保存「窗口置顶」设置失败：程序目录不可写入，本次运行仍生效")
 
     def _init_tray(self):
         """系统托盘：后台运行时可恢复窗口 / 停止任务 / 退出。"""
@@ -288,6 +314,7 @@ class TaskConnect(MainUI):
         关闭窗口：任务运行中先确认；支持最小化到托盘后台继续；真正退出时停线程关设备。
         """
         if self._force_quit:
+            self._hide_child_windows()
             self._shutdown_all()
             event.accept()
             return
@@ -307,6 +334,7 @@ class TaskConnect(MainUI):
             msg.exec()
             _clicked = msg.clickedButton()
             if _clicked is _btn_min and self._tray is not None:
+                self._hide_child_windows()
                 self.hide()
                 if self._tray is not None:
                     self._tray.showMessage(APP_NAME, "任务仍在后台运行，双击托盘图标可恢复窗口。",
@@ -316,17 +344,29 @@ class TaskConnect(MainUI):
             if _clicked is not _btn_exit:
                 event.ignore()
                 return
+            self._hide_child_windows()
             self._shutdown_all()
             event.accept()
             return
         if self._close_to_tray and self._tray is not None:
+            self._hide_child_windows()
             self.hide()
             self._tray.showMessage(APP_NAME, "已最小化到托盘，右键托盘图标可退出。",
                                    QtWidgets.QSystemTrayIcon.MessageIcon.Information, 2500)
             event.ignore()
             return
+        self._hide_child_windows()
         self._shutdown_all()
         event.accept()
+
+    def _hide_child_windows(self):
+        """主窗口退出/收托盘时，把独立显示的子窗口（世界竞拍价格表）一起收掉，避免进程残留。"""
+        try:
+            market = getattr(self.task_tab_windows.task_other, "widget_world_market", None)
+            if market is not None and market.isVisible():
+                market.hide()
+        except Exception:
+            pass
 
     def _init_driver(self):
         """
@@ -401,7 +441,8 @@ class TaskConnect(MainUI):
         return str(hwnd)
 
     def _has_game_window(self) -> bool:
-        return bool(_windows_hwnd_save)
+        """以当前勾选的窗口为准（游戏全关后再点获取窗口，旧句柄不会残留）。"""
+        return len(self.windows_get.get_windows_checked()) > 0
 
     @staticmethod
     def _restyle_button(button):
@@ -465,6 +506,7 @@ class TaskConnect(MainUI):
                 _unique_windows.append(_h)
         if len(_unique_windows) == 0:
             self.log_print("未找到游戏窗口：请先打开游戏并进入经典模式，再点「获取窗口」")
+            _windows_hwnd_save.clear()
             self.windows_get.push_button_test_windows.setEnabled(False)
             self.windows_get.get_windows([])
             self._refresh_run_button_state()

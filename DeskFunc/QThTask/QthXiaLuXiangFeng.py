@@ -117,7 +117,7 @@ class XiaLuXiangFengQth(QThread):
             self.sin_out.emit(f"窗口:{hwnd} 本轮未完成(连续失败 {self._fail_count} 次)，稍后重试")
             if self._fail_count >= 5:
                 self.sin_out.emit("连续失败 5 次，可能是界面位置或素材不匹配，"
-                                  "建议用小工具-素材工具重新截取模板图。")
+                                  "建议用「工具 → 素材工具（截模板 / 测匹配）」重新截取模板图。")
 
     def run(self):
         self.mutex.lock()

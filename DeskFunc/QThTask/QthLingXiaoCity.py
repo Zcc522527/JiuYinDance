@@ -166,7 +166,7 @@ class LingXiaoCityQth(QThread):
                 _consecutive_fail += 1
                 if _consecutive_fail >= self.MAX_CONSECUTIVE_FAIL:
                     self.sin_out.emit(f"凌霄城：连续 {_consecutive_fail} 个势力失败，"
-                                      f"建议用小工具重新截取凌霄城素材后再试")
+                                      f"建议用「工具 → 素材工具（截模板 / 测匹配）」补全后重启再试")
                     break
             else:
                 _consecutive_fail = 0

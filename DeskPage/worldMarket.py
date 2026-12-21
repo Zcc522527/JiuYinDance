@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout,
                                QLineEdit, QLabel, QDialog, QTextEdit)
 
 from DeskFunc.TaskBussinese.findAuctionMarket import FindAuctionMarket
-from DeskPage.dialog_safety import confirm
+from DeskPage.dialog_safety import confirm, info, warn
 
 
 class AutoWorldMarket(QWidget):
@@ -19,9 +19,11 @@ class AutoWorldMarket(QWidget):
     世界竞拍的表格
     """
 
-    def __init__(self):
+    def __init__(self, parent=None):
 
-        super().__init__()
+        super().__init__(parent)
+        # 带 parent 仍作为独立顶层窗口显示，关主窗口时能一起收掉
+        self.setWindowFlags(QtCore.Qt.WindowType.Window)
 
         self.setWindowTitle("世界竞拍价格设置")
 
@@ -222,7 +224,7 @@ class AutoWorldMarket(QWidget):
             save_file.write(json.dumps(table_data, ensure_ascii=False, indent=4))
         self._dirty = False
         self._refresh_save_button()
-        QMessageBox.information(self, "世界竞拍", "竞拍价格已保存，下次开始任务时生效。")
+        info(self, "世界竞拍", "竞拍价格已保存，下次开始任务时生效。")
 
     def clear_all_price(self):
         """
@@ -237,7 +239,7 @@ class AutoWorldMarket(QWidget):
                 if widget and isinstance(widget, QLineEdit):
                     widget.setText("")
         self._mark_dirty()
-        QMessageBox.information(self, "世界竞拍", "表格价格已清空。点「保存价格」后才会写入文件。")
+        info(self, "世界竞拍", "表格价格已清空。点「保存价格」后才会写入文件。")
 
     def show_help(self):
         """
