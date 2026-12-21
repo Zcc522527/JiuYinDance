@@ -23,35 +23,72 @@ except Exception:
         _RUST_VISION = None
 
 
-# Rust 路径启用策略：
-#   * 模板带 ROI（页面元素坐标已知，搜索面积小）——这是日常任务的主路径，Rust 明显更快
-#   * 或所有模板搜索面积之和不超过阈值（小图 / 中等图）
-#   * 大图整帧多模板（首次扫描、无缓存坐标）继续走 OpenCV 路径：OpenCV 内部用 FFT 卷积，
-#     整帧大模板比空间域扫窗更快，并且原路径本身已用线程池并发
+# Rust 路径启用策略（2026-12-21 用真实截图 + PicLuckyMoney/PicDance 模板标定）：
+#   * Rust 内核实现在空间域逐窗口做 NCC，耗时主要跟模板像素走；OpenCV 对大模板走 FFT 卷积，
+#     模板一大反而是 cv2 快（实测 400x400 ROI 下 260x134 模板：cv2 2.4ms vs Rust 10.0ms；
+#     整帧 1904x1001 下 92x117 模板：cv2 41.5ms vs Rust 155.6ms，260x134：43.2 vs 428.0）。
+#   * 模板像素 <= 4096 时 Rust 在整帧与 ROI 上都更快（整帧实测 60x60 快 1.11x、48x48 快 1.30x、
+#     28x28 快 1.74x、125x28 快 1.12x、83x26 快 1.19x；400x400 ROI 下快 1.36x）。
+#   * 工作量 < 2e7 时两者都不到 0.3ms，交 cv2 省调用开销（80x80 搜 60x60：cv2 0.246ms vs Rust 0.292ms）。
+#   * 原先只按"搜索面积 <= 1.5M"判断：整屏大图会回退 cv2，但"400x400 ROI + 大模板"
+#     会掉进 Rust，生产形状整体反而慢 22%（36.7ms vs 44.7ms）。
+#   * 纯 ROI 多模板批量（`_try_rust_roi_match`，省掉整帧灰度化）实测 sumwork <= ~1e9 时 Rust 更快：
+#     300x300 ROI 1~6 个小模板 Rust 2.4~6.7ms vs cv2 4.9~7.4ms；400x400 ROI 3 个模板起 cv2 反超
+#     （sumwork 1.2e9：Rust 7.0ms vs cv2 6.9ms）；故纯 ROI 批量设 1e9 上限。
+#   * 整帧 / 混合 ROI 的整批 `match_many` 按模板依次算，cv2 侧由线程池并行：只有单个模板时才划算
+#     （整帧 1 个 60x60：Rust 29.9ms vs cv2 32.1ms；3 个小模板：Rust 73.7ms vs cv2 46.7ms），
+#     多模板一律交 cv2 池；混合 ROI 里的大模板交 Rust 会慢一个量级（实测 1076ms vs 41ms）。
+#   * 原先只按"搜索面积 <= 1.5M"判断：整屏大图会回退 cv2，但"400x400 ROI + 大模板"
+#     会掉进 Rust，生产形状整体反而慢 22%（36.7ms vs 44.7ms）。
 _RUST_ALWAYS = os.environ.get("JIUYIN_RUST_ALWAYS") == "1"
-_RUST_SEARCH_PIXELS_LIMIT = 1_500_000
+_RUST_MAX_TPL_PIXELS = 4096
+_RUST_MIN_WORK = 20_000_000
+_RUST_ROI_BATCH_WORK = 1_000_000_000
 
 
-def _rust_search_area(rois, count: int, sw: int, sh: int) -> int:
-    """估算所有模板的搜索面积之和（无 ROI / ROI 非法都按整图算，与匹配逻辑一致）"""
-    full = sw * sh
-    total = 0
-    for i in range(count):
-        roi = rois[i] if rois is not None else None
-        if roi is None:
-            total += full
-            continue
-        try:
-            x1, y1, x2, y2 = (int(v) for v in roi)
-        except (TypeError, ValueError):
-            total += full
-            continue
-        x1 = max(0, min(x1, sw - 1))
-        y1 = max(0, min(y1, sh - 1))
-        x2 = max(x1 + 1, min(x2, sw))
-        y2 = max(y1 + 1, min(y2, sh))
-        total += (x2 - x1) * (y2 - y1)
-    return total
+def _rust_worth(search_pixels: int, tpl_w: int, tpl_h: int) -> bool:
+    """按模板像素（主因子）与最小工作量判断这个模板交 Rust 是否划算"""
+    tpl_px = max(1, int(tpl_w)) * max(1, int(tpl_h))
+    work = int(search_pixels) * tpl_px
+    return tpl_px <= _RUST_MAX_TPL_PIXELS and work >= _RUST_MIN_WORK
+
+
+def _roi_bounds(roi, sw: int, sh: int):
+    """把 ROI 夹到画面内，返回 (x1, y1, x2, y2)；ROI 缺失或非法返回 None"""
+    if roi is None:
+        return None
+    try:
+        x1, y1, x2, y2 = (int(v) for v in roi)
+    except (TypeError, ValueError):
+        return None
+    x1 = max(0, min(x1, sw - 1))
+    y1 = max(0, min(y1, sh - 1))
+    x2 = max(x1 + 1, min(x2, sw))
+    y2 = max(y1 + 1, min(y2, sh))
+    return x1, y1, x2, y2
+
+
+def _template_search_area(roi, tw: int, th: int, sw: int, sh: int) -> int:
+    """单个模板的实际搜索面积：无 ROI / ROI 非法 / ROI 装不下模板都按整图算（与匹配逻辑一致）"""
+    bounds = _roi_bounds(roi, sw, sh)
+    if bounds is None:
+        return sw * sh
+    x1, y1, x2, y2 = bounds
+    if x2 - x1 < tw or y2 - y1 < th:
+        return sw * sh
+    return (x2 - x1) * (y2 - y1)
+
+
+def _rust_batch_worth(rois, templates, sw: int, sh: int) -> bool:
+    """整批交 Rust 是否划算：Rust 的 match_many 按模板依次算，cv2 侧由线程池并行，
+    因此整帧 / 混合 ROI 只有单个模板时才交 Rust 整批；纯 ROI 多模板走 `_try_rust_roi_match`"""
+    active = [(i, tpl) for i, tpl in enumerate(templates) if tpl is not None]
+    if len(active) != 1:
+        return False
+    i, tpl = active[0]
+    th, tw = tpl.shape[:2]
+    roi = rois[i] if rois is not None else None
+    return _rust_worth(_template_search_area(roi, tw, th, sw, sh), tw, th)
 
 
 def _try_rust_roi_match(im_source, templates, thresholds, max_cnts, rois, to_gray):
@@ -76,7 +113,7 @@ def _try_rust_roi_match(im_source, templates, thresholds, max_cnts, rois, to_gra
     tpl_list: list = []
     idx_list: list = []
     regions: list = []
-    area = 0
+    work_total = 0
     for i, tpl in enumerate(templates):
         if tpl is None:
             continue
@@ -96,13 +133,15 @@ def _try_rust_roi_match(im_source, templates, thresholds, max_cnts, rois, to_gra
             return None
         if x2 - x1 < t.shape[1] or y2 - y1 < t.shape[0]:
             return None
-        area += (x2 - x1) * (y2 - y1)
+        if not _RUST_ALWAYS and not _rust_worth((x2 - x1) * (y2 - y1), t.shape[1], t.shape[0]):
+            return None
+        work_total += (x2 - x1) * (y2 - y1) * t.shape[1] * t.shape[0]
         idx_list.append(i)
         tpl_list.append(np.ascontiguousarray(t))
         regions.append((x1, y1, x2, y2))
     if not idx_list:
         return None
-    if not _RUST_ALWAYS and area > _RUST_SEARCH_PIXELS_LIMIT:
+    if not _RUST_ALWAYS and work_total > _RUST_ROI_BATCH_WORK:
         return None
     try:
         gray = np.zeros((sh, sw), dtype=np.uint8)
@@ -354,12 +393,12 @@ def match_multi_on_frame(im_source: ndarray,
         base = _to_gray(base)
 
     # Rust 核心：灰度 + 无 Canny 边缘的常规匹配整批交给 jiuyin_vision.dll
-    # （模板级 + 行块级 rayon 并行 + AVX2 内积；结果与 OpenCV 路径保持同一套坐标/NMS 语义）
+    # （模板级 + 行块级 rayon 并行 + AVX-512 VNNI 内积；结果与 OpenCV 路径保持同一套坐标/NMS 语义）
+    # 是否划算按搜索面积 × 模板像素的盈亏模型判断，不划算整批走 OpenCV（FFT）
     if (_RUST_VISION is not None and not any(edges)
             and base.ndim == 2 and base.dtype == np.uint8
             and _RUST_VISION.available()
-            and (_RUST_ALWAYS or _rust_search_area(rois, count, base.shape[1], base.shape[0])
-                 <= _RUST_SEARCH_PIXELS_LIMIT)):
+            and (_RUST_ALWAYS or _rust_batch_worth(rois, templates, base.shape[1], base.shape[0]))):
         try:
             _idx_list: list = []
             _tpl_list: list = []
@@ -421,8 +460,10 @@ def match_multi_on_frame(im_source: ndarray,
             results[index] = _shift_results(_internal_find(source, tpl, max_cnt, threshold), offset)
         return results
 
+    # 并发池里的每个模板都明确走 OpenCV（FFT 内部已多线程）：再叠加 Rust 的 rayon 线程池
+    # 会和 OpenCV 线程互相争抢，实测生产形状反而慢 3%~6%。整批划算时上面已经整批交 Rust 了。
     pool = _get_match_pool()
-    futures = [(index, offset, pool.submit(_internal_find, source, tpl, max_cnt, threshold))
+    futures = [(index, offset, pool.submit(_internal_find, source, tpl, max_cnt, threshold, False))
                for index, source, tpl, max_cnt, threshold, offset in prepared]
     for index, offset, future in futures:
         results[index] = _shift_results(future.result(), offset)
@@ -499,7 +540,7 @@ def _ensure_valid_dtype(image):
     return image
 
 
-def _internal_find(gray_source, gray_template, max_cnt, threshold):
+def _internal_find(gray_source, gray_template, max_cnt, threshold, use_rust: bool = True):
     """
     模板匹配
     # OpenCV 模板匹配方法比较
@@ -547,14 +588,14 @@ def _internal_find(gray_source, gray_template, max_cnt, threshold):
     gray_template = _ensure_valid_dtype(gray_template)
 
     # Rust 核心快速路径：单通道 uint8 直接交给 jiuyin_vision.dll，否则回退 OpenCV
-    if _RUST_VISION is not None and _RUST_VISION.available():
+    if use_rust and _RUST_VISION is not None and _RUST_VISION.available():
         try:
             _src = np.ascontiguousarray(gray_source)
             _tpl = np.ascontiguousarray(gray_template)
             if (_src.dtype == np.uint8 and _src.ndim == 2
                     and _tpl.dtype == np.uint8 and _tpl.ndim == 2
                     and _tpl.shape[0] <= _src.shape[0] and _tpl.shape[1] <= _src.shape[1]
-                    and (_RUST_ALWAYS or _src.size <= _RUST_SEARCH_PIXELS_LIMIT)):
+                    and (_RUST_ALWAYS or _rust_worth(_src.size, _tpl.shape[1], _tpl.shape[0]))):
                 _raw = _RUST_VISION.match_many(
                     _src, [_tpl], [threshold], [max_cnt], [None])[0]
                 return _to_result_dicts(_raw, _tpl.shape[1], _tpl.shape[0])
