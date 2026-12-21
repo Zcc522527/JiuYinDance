@@ -156,7 +156,8 @@ class Dm(object):
 # ---------------------------------------------------------------- 图像读写
 def read_bmp24(path):
     """读 24 位 BMP -> (w, h, 自顶向下 RGB bytes)"""
-    d = open(path, "rb").read()
+    with open(path, "rb") as f:
+        d = f.read()
     if d[:2] != b"BM":
         raise ValueError("不是 BMP: %s" % path)
     off = struct.unpack_from("<I", d, 10)[0]

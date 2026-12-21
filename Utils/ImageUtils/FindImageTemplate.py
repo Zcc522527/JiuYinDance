@@ -24,33 +24,47 @@ except Exception:
 
 
 # Rust 路径启用策略（2026-12-21 用真实截图 + PicLuckyMoney/PicDance 模板标定）：
-#   * Rust 内核实现在空间域逐窗口做 NCC，耗时主要跟模板像素走；OpenCV 对大模板走 FFT 卷积，
-#     模板一大反而是 cv2 快（实测 400x400 ROI 下 260x134 模板：cv2 2.4ms vs Rust 10.0ms；
-#     整帧 1904x1001 下 92x117 模板：cv2 41.5ms vs Rust 155.6ms，260x134：43.2 vs 428.0）。
-#   * 模板像素 <= 4096 时 Rust 在整帧与 ROI 上都更快（整帧实测 60x60 快 1.11x、48x48 快 1.30x、
-#     28x28 快 1.74x、125x28 快 1.12x、83x26 快 1.19x；400x400 ROI 下快 1.36x）。
+#   * Rust 内核 AVX-512 VNNI 路径按 64 字节对齐模板行，单窗口实际算力 ≈
+#     eff = ceil(tpl_w/64)*64 * tpl_h（不是 raw 像素数）；OpenCV 对大模板走 FFT，
+#     模板一大反而是 cv2 快（400x400 ROI 下 260x134 模板：cv2 3.10ms vs Rust 22.79ms；
+#     整帧 1904x1001 下 92x117：cv2 41.5ms vs Rust 155.6ms，260x134：43.2 vs 428.0）。
+#   * eff <= 3584 且 搜索像素*eff >= 2e7 时 Rust 更快（整帧 48x48 eff=3072 快 1.25x、
+#     83x26 eff=3328 快 1.21x、60x50 eff=3200 快 1.5x、126x28 eff=3584 快 1.11x）。
+#   * eff > 3584 互有胜负或明显更慢：26x144(eff=9216) Rust 慢 1.8x、32x113(eff=7232) 慢 1.6x、
+#     48x84(eff=5376) 慢 1.3x、60x60(eff=3840) 约持平（28.5 vs 28.3ms）、64x64(eff=4096) 慢 1.3x。
+#   * 64 宽模板（tw == 64）在 AVX-512 路径实测每行耗时偏高约 1.7 倍：64x48(eff=3072) 慢 1.14x、
+#     64x60(eff=3840) 慢 1.33x；eff <= 2048 的 64x20/64x28 仍快，故只排除 (tw==64 and eff>2048)。
 #   * 工作量 < 2e7 时两者都不到 0.3ms，交 cv2 省调用开销（80x80 搜 60x60：cv2 0.246ms vs Rust 0.292ms）。
-#   * 原先只按"搜索面积 <= 1.5M"判断：整屏大图会回退 cv2，但"400x400 ROI + 大模板"
-#     会掉进 Rust，生产形状整体反而慢 22%（36.7ms vs 44.7ms）。
 #   * 纯 ROI 多模板批量（`_try_rust_roi_match`，省掉整帧灰度化）实测 sumwork <= ~1e9 时 Rust 更快：
 #     300x300 ROI 1~6 个小模板 Rust 2.4~6.7ms vs cv2 4.9~7.4ms；400x400 ROI 3 个模板起 cv2 反超
 #     （sumwork 1.2e9：Rust 7.0ms vs cv2 6.9ms）；故纯 ROI 批量设 1e9 上限。
 #   * 整帧 / 混合 ROI 的整批 `match_many` 按模板依次算，cv2 侧由线程池并行：只有单个模板时才划算
 #     （整帧 1 个 60x60：Rust 29.9ms vs cv2 32.1ms；3 个小模板：Rust 73.7ms vs cv2 46.7ms），
-#     多模板一律交 cv2 池；混合 ROI 里的大模板交 Rust 会慢一个量级（实测 1076ms vs 41ms）。
-#   * 原先只按"搜索面积 <= 1.5M"判断：整屏大图会回退 cv2，但"400x400 ROI + 大模板"
-#     会掉进 Rust，生产形状整体反而慢 22%（36.7ms vs 44.7ms）。
+#     多模板一律交 cv2 池。旧门控只按"搜索面积 <= 1.5M"判断，导致"400x400 ROI + 大模板"掉进
+#     Rust 且与 OpenCV 线程争抢，生产形状慢 22%（36.7ms vs 44.7ms）；混合 ROI 里的大模板交 Rust
+#     更会慢一个量级（实测 1076ms vs 41ms）。
 _RUST_ALWAYS = os.environ.get("JIUYIN_RUST_ALWAYS") == "1"
-_RUST_MAX_TPL_PIXELS = 4096
+_RUST_MAX_EFF_PIXELS = 3584
 _RUST_MIN_WORK = 20_000_000
 _RUST_ROI_BATCH_WORK = 1_000_000_000
 
 
+def _rust_effective_pixels(tpl_w: int, tpl_h: int) -> int:
+    """Rust AVX-512 路径的单窗口有效算力：模板行按 64 对齐后的宽 × 高"""
+    tw = max(1, int(tpl_w))
+    th = max(1, int(tpl_h))
+    return ((tw + 63) // 64) * 64 * th
+
+
 def _rust_worth(search_pixels: int, tpl_w: int, tpl_h: int) -> bool:
-    """按模板像素（主因子）与最小工作量判断这个模板交 Rust 是否划算"""
-    tpl_px = max(1, int(tpl_w)) * max(1, int(tpl_h))
-    work = int(search_pixels) * tpl_px
-    return tpl_px <= _RUST_MAX_TPL_PIXELS and work >= _RUST_MIN_WORK
+    """按有效向量算力（主因子）、64 宽形状例外与最小工作量判断这个模板交 Rust 是否划算"""
+    tw = max(1, int(tpl_w))
+    eff = _rust_effective_pixels(tw, tpl_h)
+    if eff > _RUST_MAX_EFF_PIXELS:
+        return False
+    if tw == 64 and eff > 2048:
+        return False
+    return int(search_pixels) * eff >= _RUST_MIN_WORK
 
 
 def _roi_bounds(roi, sw: int, sh: int):
@@ -120,14 +134,10 @@ def _try_rust_roi_match(im_source, templates, thresholds, max_cnts, rois, to_gra
         roi = rois[i]
         if roi is None:
             return None
-        try:
-            x1, y1, x2, y2 = (int(v) for v in roi)
-        except (TypeError, ValueError):
+        bounds = _roi_bounds(roi, sw, sh)
+        if bounds is None:
             return None
-        x1 = max(0, min(x1, sw - 1))
-        y1 = max(0, min(y1, sh - 1))
-        x2 = max(x1 + 1, min(x2, sw))
-        y2 = max(y1 + 1, min(y2, sh))
+        x1, y1, x2, y2 = bounds
         t = _to_gray(tpl)
         if t.ndim != 2 or t.dtype != np.uint8:
             return None
@@ -135,7 +145,7 @@ def _try_rust_roi_match(im_source, templates, thresholds, max_cnts, rois, to_gra
             return None
         if not _RUST_ALWAYS and not _rust_worth((x2 - x1) * (y2 - y1), t.shape[1], t.shape[0]):
             return None
-        work_total += (x2 - x1) * (y2 - y1) * t.shape[1] * t.shape[0]
+        work_total += (x2 - x1) * (y2 - y1) * _rust_effective_pixels(t.shape[1], t.shape[0])
         idx_list.append(i)
         tpl_list.append(np.ascontiguousarray(t))
         regions.append((x1, y1, x2, y2))
@@ -477,15 +487,10 @@ def _crop_roi(source, roi, template_w: int, template_h: int):
     :return: (裁剪后的图, 偏移量)；ROI 非法或装不下模板时返回 (None, (0, 0))，
              调用方会退回整图搜索，保证不漏检
     """
-    try:
-        x1, y1, x2, y2 = (int(v) for v in roi)
-    except (TypeError, ValueError):
+    bounds = _roi_bounds(roi, source.shape[1], source.shape[0])
+    if bounds is None:
         return None, (0, 0)
-    sh, sw = source.shape[:2]
-    x1 = max(0, min(x1, sw - 1))
-    y1 = max(0, min(y1, sh - 1))
-    x2 = max(x1 + 1, min(x2, sw))
-    y2 = max(y1 + 1, min(y2, sh))
+    x1, y1, x2, y2 = bounds
     if x2 - x1 < template_w or y2 - y1 < template_h:
         return None, (0, 0)
     # 列切片在 numpy 里不连续，matchTemplate 读非连续内存会慢，先拷一份（300x300 不到 0.1ms）
