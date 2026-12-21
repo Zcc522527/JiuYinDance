@@ -1,0 +1,20 @@
+# 构建产物（体积大且可重新生成）
+dist/
+dist_*/
+build/
+build_*/
+main.exe
+*.spec.bak.*
+rust_core/target/
+
+# Python 环境与缓存
+.venv/
+__pycache__/
+*.py[cod]
+
+# 运行时用户配置与日志（不入库，避免覆盖玩家设置）
+app_config.ini
+app_config.ini.tmp
+Resources/*Setting.json
+*.log
+JiuYinScreenPic/

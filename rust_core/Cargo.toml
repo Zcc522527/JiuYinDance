@@ -1,0 +1,19 @@
+[package]
+name = "jiuyin_vision"
+version = "0.1.0"
+edition = "2021"
+description = "九阴日常助手视觉核心：NCC 模板匹配（ctypes 导出，无 Python 链接依赖）"
+
+[lib]
+name = "jiuyin_vision"
+crate-type = ["cdylib"]
+
+[dependencies]
+rayon = "1.10"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+strip = "symbols"

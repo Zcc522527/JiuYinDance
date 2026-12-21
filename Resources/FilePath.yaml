@@ -1,0 +1,299 @@
+# 图标模板、文件的路径
+
+keyBoardMouseDll:
+  # 幽灵键鼠和大漠的驱动
+  dmDll:
+    dm: /Resources/ImageTemplate/FileDll/dm.dll
+    dm_reg: /Resources/ImageTemplate/FileDll/DmReg.dll
+  ghostDll:
+    ghost_dll: /Resources/ImageTemplate/FileDll/gbild64.dll
+
+# 团练授业的按钮
+DanceGrey:
+  # 按钮 下
+  down: Resources/ImageTemplate/PicDance/pic_dance_down_grey.png
+  # 按钮 上
+  up: Resources/ImageTemplate/PicDance/pic_dance_up_grey.png
+  # 按钮 左
+  left: Resources/ImageTemplate/PicDance/pic_dance_left_grey.png
+  # 按钮 右
+  right: Resources/ImageTemplate/PicDance/pic_dance_right_grey.png
+  # 按钮 J
+  j: Resources/ImageTemplate/PicDance/pic_dance_J.png
+  # 按钮 K
+  k: Resources/ImageTemplate/PicDance/pic_dance_K.png
+
+# 绿色的上下左右,用在漠西风涛
+DanceGreen:
+  # 按钮 下
+  down: /Resources/ImageTemplate/PicDance/pic_dance_down_green.png
+  # 按钮 上
+  up: /Resources/ImageTemplate/PicDance/pic_dance_up_green.png
+  # 按钮 左
+  left: /Resources/ImageTemplate/PicDance/pic_dance_left_green.png
+  # 按钮 右
+  right: /Resources/ImageTemplate/PicDance/pic_dance_right_green.png
+
+#绿色的上下左右，用在挖宝的修罗刀也其他的地方
+WhzDance:
+  # 按钮 下
+  down: /Resources/ImageTemplate/PicDance/whz_dance_down.png
+  # 按钮 上
+  up: /Resources/ImageTemplate/PicDance/whz_dance_up.png
+  # 按钮 左
+  left: /Resources/ImageTemplate/PicDance/whz_dance_left.png
+  # 按钮 右
+  right: /Resources/ImageTemplate/PicDance/whz_dance_right.png
+
+# 物品背包
+ItemBackpack:
+  # 未点击物品栏
+  backPack_unclick_status: /Resources/ImageTemplate/PicItemBackpack/物品-未点击.png
+  # 已经打开物品栏
+  backPack_clicked_status: /Resources/ImageTemplate/PicItemBackpack/物品-已点击.png
+  # 未打开材料栏
+  backPack_cailiao_unclick_status: /Resources/ImageTemplate/PicItemBackpack/材料-未点击.png
+  # 已经打开材料栏
+  backPack_cailiao_clicked_status: /Resources/ImageTemplate/PicItemBackpack/材料-已点击.png
+  # 御风神水
+  yu_feng_shen_shui: /Resources/ImageTemplate/PicItemBackpack/御风神水.png
+  # 礼卡(9点开卡的)
+  gift_card: /Resources/ImageTemplate/PicItemBackpack/礼卡.png
+  # 种子
+  seed: /Resources/ImageTemplate/PicItemBackpack/种子.png
+  # 肥料
+  fei_liao: /Resources/ImageTemplate/PicItemBackpack/肥料.png
+  # 禁地包裹(红色的那个)
+  hidden_realm_item_package: /Resources/ImageTemplate/PicItemBackpack/禁地物品包.png
+  # 材料包裹(禁地包裹开出来的那个)
+  material_item_package: /Resources/ImageTemplate/PicItemBackpack/杂物包.png
+
+# 人物状态，右上角的状态或者进度条
+PersonBuff:
+  # 御风神水开启读条中
+  yu_feng_shen_shui_ready: /Resources/ImageTemplate/PicPersonBuff/御风神水ready.png
+  # 御风神水已经开启
+  yu_feng_shen_shui_run: /Resources/ImageTemplate/PicPersonBuff/御风神水buff.png
+  # 人物满血
+  person_blood_full: /Resources/ImageTemplate/PicPersonBuff/满血.png
+  # 空血条
+  person_blood_less: /Resources/ImageTemplate/PicPersonBuff/空血条.png
+  # 打坐恢复
+  restore: /Resources/ImageTemplate/PicPersonBuff/打坐.png
+
+# 物品操作状态
+OptStatus:
+  # 进度条读取中，适合所有类型的需要加载进度条的
+  item_open_loading: /Resources/ImageTemplate/PicOptStatus/打开中.png
+  get_all_goods: /Resources/ImageTemplate/PicOptStatus/全部拾取.png
+
+# 查找地图
+Map:
+  # 地图缩放至最大
+  map_plus_max: /Resources/ImageTemplate/PicMap/plus_map.png
+  # 输入X坐标
+  point_x: /Resources/ImageTemplate/PicMap/pox_x.png
+  # 输入Y坐标
+  point_y: /Resources/ImageTemplate/PicMap/pox_y.png
+  # 查找坐标的按钮
+  search_pos: /Resources/ImageTemplate/PicMap/search_pos.png
+  # 查找结果
+  search_pos_result: /Resources/ImageTemplate/PicMap/result_point.png
+
+# 组队
+team:
+  create_team: /Resources/ImageTemplate/PicTeam/创建队伍.png
+  flag_team: /Resources/ImageTemplate/PicTeam/team_mark.png
+  flag_team_status: /Resources/ImageTemplate/PicTeam/队伍标志.png
+  leave_team: /Resources/ImageTemplate/PicTeam/离开队伍.png
+
+# 押镖
+PicTruckCar:
+  Area:
+    JinLing:
+      HuangJiaLieChang: /Resources/ImageTemplate/PicTruckCar/Area/JinLing/皇家猎场.png
+      MeiHuaMen: /Resources/ImageTemplate/PicTruckCar/Area/JinLing/梅花门.png
+      MoChouHu: /Resources/ImageTemplate/PicTruckCar/Area/JinLing/莫愁湖.png
+      address: /Resources/ImageTemplate/PicTruckCar/NPC/金陵.png
+      npc: /Resources/ImageTemplate/PicTruckCar/NPC/金陵npc.png
+    LuoYang:
+      BaoDuZhai: /Resources/ImageTemplate/PicTruckCar/Area/LuoYang/抱犊寨.png
+      QinWangFu: /Resources/ImageTemplate/PicTruckCar/Area/LuoYang/秦王府.png
+      YanMenShiJia: /Resources/ImageTemplate/PicTruckCar/Area/LuoYang/燕门世家.png
+      address: /Resources/ImageTemplate/PicTruckCar/NPC/洛阳.png
+      npc: /Resources/ImageTemplate/PicTruckCar/NPC/洛阳npc.png
+    SuZhou:
+      BaoChuanChang: /Resources/ImageTemplate/PicTruckCar/Area/SuZhou/宝船厂.png
+      CaiShiChang: /Resources/ImageTemplate/PicTruckCar/Area/SuZhou/采石场.png
+      WuWangMu: /Resources/ImageTemplate/PicTruckCar/Area/SuZhou/吴王墓.png
+      YongCuiShanZhuang: /Resources/ImageTemplate/PicTruckCar/Area/SuZhou/拥翠山庄.png
+      address: /Resources/ImageTemplate/PicTruckCar/NPC/苏州.png
+      npc: /Resources/ImageTemplate/PicTruckCar/NPC/苏州npc.png
+    YanJin:
+      DongFang: /Resources/ImageTemplate/PicTruckCar/Area/YanJin/东方世家.png
+      JiMingYi: /Resources/ImageTemplate/PicTruckCar/Area/YanJin/鸡鸣驿.png
+      JunMaChang: /Resources/ImageTemplate/PicTruckCar/Area/YanJin/军马场.png
+      YiRenZhuang: /Resources/ImageTemplate/PicTruckCar/Area/YanJin/异人庄.png
+      address: /Resources/ImageTemplate/PicTruckCar/NPC/燕京.png
+      npc: /Resources/ImageTemplate/PicTruckCar/NPC/燕京npc.png
+    chengdu:
+      GaiBang: /Resources/ImageTemplate/PicTruckCar/Area/ChengDu/丐帮驻地.png
+      NanGong: /Resources/ImageTemplate/PicTruckCar/Area/ChengDu/南宫世家.png
+      QianDengZheng: /Resources/ImageTemplate/PicTruckCar/Area/ChengDu/千灯镇.png
+      ShenJiaBao: /Resources/ImageTemplate/PicTruckCar/Area/ChengDu/沈家堡.png
+      address: /Resources/ImageTemplate/PicTruckCar/NPC/成都.png
+      npc: /Resources/ImageTemplate/PicTruckCar/NPC/成都npc.png
+  car_type_big: /Resources/ImageTemplate/PicTruckCar/CarType/大车.png
+  car_type_little: /Resources/ImageTemplate/PicTruckCar/CarType/小车.png
+  car_type_medium: /Resources/ImageTemplate/PicTruckCar/CarType/中车.png
+  qin_xiu: /Resources/ImageTemplate/PicTruckCar/勤修.png
+  bang_hui: /Resources/ImageTemplate/PicTruckCar/帮会.png
+  qin_xiu_activity_list: /Resources/ImageTemplate/PicTruckCar/活动列表.png
+  qin_xiu_truck_car_npc_chengdu: /Resources/ImageTemplate/PicTruckCar/chengdu_truck_car_npc.png
+  qin_xiu_truck_car_task: /Resources/ImageTemplate/PicTruckCar/日常运镖.png
+  receive_task: /Resources/ImageTemplate/PicTruckCar/receive_task.png
+  receive_task_confirm: /Resources/ImageTemplate/PicTruckCar/receive_task_confirm.png
+  receive_task_talk: /Resources/ImageTemplate/PicTruckCar/receive_task_talk.png
+  break_npc_talk: /Resources/ImageTemplate/PicTruckCar/break_talk.png
+  day_task_step1: /Resources/ImageTemplate/PicTruckCar/押镖每日任务.png
+  day_task_step2: /Resources/ImageTemplate/PicTruckCar/我该怎么办.png
+  day_task_step3: /Resources/ImageTemplate/PicTruckCar/接受任务.png
+
+# 押镖战斗相关
+TruckCarPic:
+  car_flag: /Resources/ImageTemplate/PicTruckCar/CarsFlag.png
+  task_car_selected: /Resources/ImageTemplate/PicTruckCar/truck_car_selected.png
+  task_flag_status: /Resources/ImageTemplate/PicTruckCar/CarFlag.png
+  task_flags_yellow_car: /Resources/ImageTemplate/PicTruckCar/car_yellow_flag.png
+  task_monster_fight: /Resources/ImageTemplate/PicTruckCar/fight_status_2.png
+  task_monster_target: /Resources/ImageTemplate/PicTruckCar/fight_status_2.png
+  task_monster_target_skill: /Resources/ImageTemplate/PicTruckCar/car_monster_skill_1.png
+  task_star_mode: /Resources/ImageTemplate/PicTruckCar/truck_type.png
+  fight_other_truck_car: /Resources/ImageTemplate/PicTruckCar/镖车切磋.png
+
+# 右上角，地图坐标的数值
+PersonPoint:
+  zero : /Resources/ImageTemplate/PicPointNum/0.png
+  one : /Resources/ImageTemplate/PicPointNum/1.png
+  two : /Resources/ImageTemplate/PicPointNum/2.png
+  three : /Resources/ImageTemplate/PicPointNum/3.png
+  four : /Resources/ImageTemplate/PicPointNum/4.png
+  five : /Resources/ImageTemplate/PicPointNum/5.png
+  six : /Resources/ImageTemplate/PicPointNum/6.png
+  seven : /Resources/ImageTemplate/PicPointNum/7.png
+  eight : /Resources/ImageTemplate/PicPointNum/8.png
+  nine : /Resources/ImageTemplate/PicPointNum/9.png
+  d : /Resources/ImageTemplate/PicPointNum/点.png
+  f : /Resources/ImageTemplate/PicPointNum/负数.png
+
+# 界面右下角，我的战斗
+MyFight:
+  my_fight : /Resources/ImageTemplate/PicMyFight/我的战斗.png
+  xuan_ji_mi_jing : /Resources/ImageTemplate/PicMyFight/玄机秘境.png
+  registration : /Resources/ImageTemplate/PicMyFight/个人报名.png
+
+# 世界竞拍
+MarketPic:
+  follow_line: /Resources/ImageTemplate/PicWorldMarket/Border/my_follow_page.png
+  main_line: /Resources/ImageTemplate/PicWorldMarket/Border/main_line.png
+  ok: /Resources/ImageTemplate/PicWorldMarket/Border/ok.png
+  plus_price: /Resources/ImageTemplate/PicWorldMarket/Border/plus_10.png
+  plus_price_50: /Resources/ImageTemplate/PicWorldMarket/Border/plus_50.png
+  plus_price_100: /Resources/ImageTemplate/PicWorldMarket/Border/plus_100.png
+  summit_price: /Resources/ImageTemplate/PicWorldMarket/Border/summit.png
+  bidding_man: /Resources/ImageTemplate/PicWorldMarket/Border/竞价者.png
+  bidder_man: /Resources/ImageTemplate/PicWorldMarket/Border/成交者.png
+  # 售价判断
+  sell_price:
+    zero: /Resources/ImageTemplate/PicWorldMarket/SellPrice/0.png
+    one: /Resources/ImageTemplate/PicWorldMarket/SellPrice/1.png
+    two: /Resources/ImageTemplate/PicWorldMarket/SellPrice/2.png
+    three: /Resources/ImageTemplate/PicWorldMarket/SellPrice/3.png
+    four: /Resources/ImageTemplate/PicWorldMarket/SellPrice/4.png
+    five: /Resources/ImageTemplate/PicWorldMarket/SellPrice/5.png
+    six: /Resources/ImageTemplate/PicWorldMarket/SellPrice/6.png
+    seven: /Resources/ImageTemplate/PicWorldMarket/SellPrice/7.png
+    eight: /Resources/ImageTemplate/PicWorldMarket/SellPrice/8.png
+    nine: /Resources/ImageTemplate/PicWorldMarket/SellPrice/9.png
+    money_tag: /Resources/ImageTemplate/PicWorldMarket/SellPrice/银锭.png
+    ding: /Resources/ImageTemplate/PicWorldMarket/SellPrice/锭.png
+    liang: /Resources/ImageTemplate/PicWorldMarket/SellPrice/两.png
+    wen: /Resources/ImageTemplate/PicWorldMarket/SellPrice/文.png
+
+  # 商品列表
+  goods_list:
+    # 残卷
+    book_fragments:
+      bing_xin: /Resources/ImageTemplate/PicWorldMarket/BookFragments/冰心诀残卷.png
+      gu_pu_jue_shi_gao_shou: /Resources/ImageTemplate/PicWorldMarket/BookFragments/古朴残卷绝世高手.png
+      tai_ji_quan: /Resources/ImageTemplate/PicWorldMarket/BookFragments/太极拳残卷.png
+      han_xiao_jue: /Resources/ImageTemplate/PicWorldMarket/BookFragments/寒宵诀残卷.png
+      xin_zhai_mi_lu: /Resources/ImageTemplate/PicWorldMarket/BookFragments/心斋秘禄残卷.png
+      da_gou_gun_fa: /Resources/ImageTemplate/PicWorldMarket/BookFragments/打狗八绝残卷.png
+      long_zhua_shou: /Resources/ImageTemplate/PicWorldMarket/BookFragments/拈花功残卷.png
+      ta_ben_sui_pian: /Resources/ImageTemplate/PicWorldMarket/BookFragments/拓本碎片.png
+      wu_wang_shen_gong: /Resources/ImageTemplate/PicWorldMarket/BookFragments/无妄神功残卷.png
+      xing_he_jian_lv: /Resources/ImageTemplate/PicWorldMarket/BookFragments/星河剑律参悟星图.png
+      can_po_xing_tu: /Resources/ImageTemplate/PicWorldMarket/BookFragments/残破星图.png
+      ha_ma_gong: /Resources/ImageTemplate/PicWorldMarket/BookFragments/毒哈经残卷.png
+      hun_yuan_gong: /Resources/ImageTemplate/PicWorldMarket/BookFragments/混元功残卷.png
+      fen_tian_ling: /Resources/ImageTemplate/PicWorldMarket/BookFragments/焚天令残卷.png
+      ruo_shui_shen_dian_ta_ben: /Resources/ImageTemplate/PicWorldMarket/BookFragments/若水神典拓本碎片.png
+      ruo_shui_shen_dian: /Resources/ImageTemplate/PicWorldMarket/BookFragments/若水神典残卷.png
+      xue_hai_dao_gang: /Resources/ImageTemplate/PicWorldMarket/BookFragments/血海刀罡残卷.png
+      xue_hai_mo_dao: /Resources/ImageTemplate/PicWorldMarket/BookFragments/血海魔刀录残卷.png
+      zui_xian_lu: /Resources/ImageTemplate/PicWorldMarket/BookFragments/醉仙禄残卷.png
+      mei_ying_jian_fa: /Resources/ImageTemplate/PicWorldMarket/BookFragments/魅影减法残卷.png
+      wu_xing_xin_fa: /Resources/ImageTemplate/PicWorldMarket/BookFragments/五行心法.png
+      can_yang: /Resources/ImageTemplate/PicWorldMarket/BookFragments/残阳残卷.png
+    # 物品
+    props:
+      wu_cai_huan: /Resources/ImageTemplate/PicWorldMarket/Props/五彩环.png
+      ba_zhu_ling: /Resources/ImageTemplate/PicWorldMarket/Props/咫尺烽烟-霸主令.png
+      jin_yin_hua: /Resources/ImageTemplate/PicWorldMarket/Props/金银花.png
+      jiao_meng_dan: /Resources/ImageTemplate/PicWorldMarket/Props/觉梦丹礼包.png
+      jiao_hua_ji: /Resources/ImageTemplate/PicWorldMarket/Props/叫花鸡.png
+# 挑战点兑换幸运硬币
+LuckyMoney:
+  left_menu_skill_book: /Resources/ImageTemplate/PicLuckyMoney/夺魄勾心刺.png
+  left_menu_lucky_skill_page: /Resources/ImageTemplate/PicLuckyMoney/武学书页.png
+  button_exchange: /Resources/ImageTemplate/PicLuckyMoney/兑换.png
+  backpack_skill_page: /Resources/ImageTemplate/PicLuckyMoney/背包中的书页.png
+  middle_recycle_box: /Resources/ImageTemplate/PicLuckyMoney/回收物品存放栏.png
+  middle_recycle_box_result: /Resources/ImageTemplate/PicLuckyMoney/可获得的幸运硬币.png
+  button_exchange_ok: /Resources/ImageTemplate/PicLuckyMoney/确定兑换幸运硬币.png
+  button_exchange_re_ok: /Resources/ImageTemplate/PicLuckyMoney/兑换时的二次确认.png
+  continue_practice: /Resources/ImageTemplate/PicLuckyMoney/继续修炼.png
+# 凌霄城单人挑战(每周每势力限一次,共 6 关 BOSS)
+LingXiaoCity:
+  dialog_anchor: /Resources/ImageTemplate/PicLingXiao/dialog_anchor.png
+  already_done: /Resources/ImageTemplate/PicLingXiao/already_done.png
+  btn_challenge: /Resources/ImageTemplate/PicLingXiao/btn_challenge.png
+  btn_compete: /Resources/ImageTemplate/PicLingXiao/btn_compete.png
+  btn_quit: /Resources/ImageTemplate/PicLingXiao/btn_quit.png
+  no_points: /Resources/ImageTemplate/PicLingXiao/no_points.png
+  # 十大门派徽记(报名列表里的图标,按行匹配)
+  sect:
+    gb: /Resources/ImageTemplate/PicLingXiao/sect_gb.png
+    jzt: /Resources/ImageTemplate/PicLingXiao/sect_jzt.png
+    tm: /Resources/ImageTemplate/PicLingXiao/sect_tm.png
+    sl: /Resources/ImageTemplate/PicLingXiao/sect_sl.png
+    em: /Resources/ImageTemplate/PicLingXiao/sect_em.png
+    kl: /Resources/ImageTemplate/PicLingXiao/sect_kl.png
+    mj: /Resources/ImageTemplate/PicLingXiao/sect_mj.png
+    jlg: /Resources/ImageTemplate/PicLingXiao/sect_jlg.png
+    wd: /Resources/ImageTemplate/PicLingXiao/sect_wd.png
+    jyw: /Resources/ImageTemplate/PicLingXiao/sect_jyw.png
+  # 战斗
+  in_fight: /Resources/ImageTemplate/PicLingXiao/in_fight.png
+  hp_full: /Resources/ImageTemplate/PicLingXiao/hp_full.png
+  hp_low: /Resources/ImageTemplate/PicLingXiao/hp_low.png
+  boss_dead: /Resources/ImageTemplate/PicLingXiao/boss_dead.png
+  win: /Resources/ImageTemplate/PicLingXiao/win.png
+  settle_done: /Resources/ImageTemplate/PicLingXiao/settle_done.png
+  claim: /Resources/ImageTemplate/PicLingXiao/claim.png
+# 自动喝酒(练酒量)：背包里"酒名文字"模板，缺文件的酒种会被自动跳过并在日志提示
+DrinkWine:
+  er_guo_tou: /Resources/ImageTemplate/PicDrinkWine/二锅头.png
+  fu_chun_shui: /Resources/ImageTemplate/PicDrinkWine/富春水.png
+  pu_tao_jiu: /Resources/ImageTemplate/PicDrinkWine/葡萄酒.png

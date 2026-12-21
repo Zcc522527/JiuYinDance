@@ -1,0 +1,27 @@
+[
+    {
+        "line_name": "¶ëÃ¼ÍÚÍ­¿ó",
+        "map_point": [
+            "424,577",
+            "609,623",
+            "565,469"
+        ],
+        "selected": false
+    },
+    {
+        "line_name": "¶ëÃ¼¿³Ê÷",
+        "map_point": [
+            "746,668",
+            "635,605"
+        ],
+        "selected": true
+    },
+    {
+        "line_name": "½ğÁê¿³ËÉÄ¾",
+        "map_point": [
+            "1178,287",
+            "370,209"
+        ],
+        "selected": false
+    }
+]
