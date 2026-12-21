@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout,
                                QLineEdit, QLabel, QDialog, QTextEdit)
 
 from DeskFunc.TaskBussinese.findAuctionMarket import FindAuctionMarket
+from DeskPage.dialog_safety import confirm
 
 
 class AutoWorldMarket(QWidget):
@@ -49,6 +50,8 @@ class AutoWorldMarket(QWidget):
 
         self.push_button_market_reset_product_price.clicked.connect(self.clear_all_price)
         self.push_button_market_save_product_price.clicked.connect(self.save_product_price_to_json)
+        self._dirty = False
+        self.setToolTip("“最大竞拍价格”留空的物品不会出价；改完请点「保存价格」。")
 
         layout_button = QHBoxLayout()
         layout_button.addWidget(self.push_button_market_reset_product_price)
@@ -115,6 +118,7 @@ class AutoWorldMarket(QWidget):
             self.list_widget_market.setCellWidget(row_next, 1, min_prince_input)
             if product_dict["min_price"] != "":
                 min_prince_input.setText(product_dict["min_price"])
+            min_prince_input.textChanged.connect(self._mark_dirty)
 
 
             # 把产品最大价格放进去
@@ -125,6 +129,7 @@ class AutoWorldMarket(QWidget):
             self.list_widget_market.setCellWidget(row_next, 2, max_prince_input)
             if product_dict["max_price"] != "":
                 max_prince_input.setText(product_dict["max_price"])
+            max_prince_input.textChanged.connect(self._mark_dirty)
 
     def get_table_content(self) -> list:
         """
@@ -188,6 +193,23 @@ class AutoWorldMarket(QWidget):
             _add_product_list.append(new_product)
         _file = _file + _add_product_list
         self.add_table(_file)
+        self._dirty = False
+        self._refresh_save_button()
+
+    def _mark_dirty(self, *_args):
+        if not self._dirty:
+            self._dirty = True
+            self._refresh_save_button()
+
+    def _refresh_save_button(self):
+        self.push_button_market_save_product_price.setText(
+            "保存价格 *" if self._dirty else "保存价格")
+
+    def closeEvent(self, event):
+        if self._dirty and not confirm(self, "未保存的修改", "竞拍价格有尚未保存的修改，确定放弃并关闭？"):
+            event.ignore()
+            return
+        event.accept()
 
     def save_product_price_to_json(self):
         config_file: str = '.\\_internal\\Resources\\'
@@ -198,25 +220,24 @@ class AutoWorldMarket(QWidget):
         with open(config_file, 'w', encoding='utf-8') as save_file:
             json.dumps(table_data, ensure_ascii=False, indent=4)
             save_file.write(json.dumps(table_data, ensure_ascii=False, indent=4))
-        msg_box = QMessageBox(self)
-        msg_box.setText("保存成功!")
-        msg_box.setWindowTitle("信息")
-        msg_box.setIcon(QMessageBox.Information)
-        msg_box.show()
+        self._dirty = False
+        self._refresh_save_button()
+        QMessageBox.information(self, "世界竞拍", "竞拍价格已保存，下次开始任务时生效。")
 
     def clear_all_price(self):
         """
-        清理所有价格设置
+        清空表格里的全部价格（先确认；不会删除已保存的价格文件）
         """
+        if not confirm(self, "重置价格",
+                       "将清空表格里所有物品的最小/最大竞拍价格。\n已保存的价格文件不会被删除，但需要重新点「保存价格」才会写入。\n\n确定重置吗？"):
+            return
         for row in range(self.list_widget_market.rowCount()):
             for line_row in range(1, 3):
                 widget = self.list_widget_market.cellWidget(row, line_row)
                 if widget and isinstance(widget, QLineEdit):
                     widget.setText("")
-        msg_box = QMessageBox(self)
-        msg_box.setText("价格重置成功!")
-        msg_box.setWindowTitle("信息")
-        msg_box.setIcon(QMessageBox.Information)
+        self._mark_dirty()
+        QMessageBox.information(self, "世界竞拍", "表格价格已清空。点「保存价格」后才会写入文件。")
 
     def show_help(self):
         """

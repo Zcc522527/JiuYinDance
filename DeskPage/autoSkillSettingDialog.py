@@ -1,4 +1,5 @@
 from PySide6 import QtWidgets
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
 
 from DeskPage.settingDialogCommon import make_int_spin, make_spin_box
 from Utils.loadResources import (
@@ -8,7 +9,7 @@ from Utils.loadResources import (
 )
 
 
-class AutoSkillSetting(QtWidgets.QDialog):
+class AutoSkillSetting(UnsavedGuardMixin, QtWidgets.QDialog):
     """
     自动释放技能设置：技能按键序列 + 切换目标键 + 回到启动坐标
     """
@@ -100,6 +101,7 @@ class AutoSkillSetting(QtWidgets.QDialog):
         self._button_close.clicked.connect(self.close)
 
         self.load_setting()
+        self._mark_saved()
 
     @staticmethod
     def _make_double_spin(min_value: float, max_value: float, step: float, suffix: str) -> QtWidgets.QDoubleSpinBox:
@@ -161,12 +163,15 @@ class AutoSkillSetting(QtWidgets.QDialog):
             return
         if update_auto_skill_setting(setting):
             self._setting = setting
+            self._mark_saved()
             QtWidgets.QMessageBox.information(self, "提示", "自动技能配置已保存，下次开始任务时生效。")
         else:
             QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
         """恢复默认配置"""
+        if not confirm_restore_default(self):
+            return
         self._setting = dict(DEFAULT_AUTO_SKILL_SETTING)
         self._setting["skill_keys"] = list(DEFAULT_AUTO_SKILL_SETTING["skill_keys"])
         self.load_setting()

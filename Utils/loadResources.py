@@ -808,6 +808,9 @@ def get_auto_clicker_setting() -> dict:
             setting["trigger_type"] = data["trigger_type"]
         if data.get("mode") in ("hold", "toggle", "auto"):
             setting["mode"] = data["mode"]
+        elif "mode" not in data:
+            # 旧配置没写 mode：默认全自动，避免「按住 + 触发键=连点键」把自己关掉
+            setting["mode"] = "auto"
         for key, valid in (("trigger_button", MOUSE_BUTTON_CODE),
                            ("click_button", MOUSE_BUTTON_CODE)):
             if data.get(key) in valid:

@@ -1,4 +1,5 @@
 from PySide6 import QtWidgets
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
 
 from DeskPage.settingDialogCommon import apply_spin_values, make_spin_box
 from Utils.loadResources import (
@@ -9,7 +10,7 @@ from Utils.loadResources import (
 )
 
 
-class XiaLuXiangFengSetting(QtWidgets.QDialog):
+class XiaLuXiangFengSetting(UnsavedGuardMixin, QtWidgets.QDialog):
     """
     狭路相逢设置：打开面板的快捷键 + 速度档位
     """
@@ -71,6 +72,7 @@ class XiaLuXiangFengSetting(QtWidgets.QDialog):
         self._button_close.clicked.connect(self.close)
 
         self.load_setting()
+        self._mark_saved()
 
     @staticmethod
     def _make_spin_box(min_value: float, max_value: float, step: float, suffix: str) -> QtWidgets.QDoubleSpinBox:
@@ -138,12 +140,15 @@ class XiaLuXiangFengSetting(QtWidgets.QDialog):
         setting = self._collect_setting()
         if update_xia_lu_xiang_feng_setting(setting):
             self._setting = setting
+            self._mark_saved()
             QtWidgets.QMessageBox.information(self, "提示", "狭路相逢配置已保存，下次开始执行任务时生效。")
         else:
             QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
         """恢复默认配置"""
+        if not confirm_restore_default(self):
+            return
         self._setting = dict(DEFAULT_XIA_LU_XIANG_FENG_SETTING)
         self.load_setting()
         self.save_setting()

@@ -1,4 +1,5 @@
 from PySide6 import QtWidgets, QtCore
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
 
 from DeskPage.settingDialogCommon import apply_spin_values, make_spin_box
 from Utils.loadResources import (
@@ -9,7 +10,7 @@ from Utils.loadResources import (
 )
 
 
-class LuckyMoneySpeedSetting(QtWidgets.QDialog):
+class LuckyMoneySpeedSetting(UnsavedGuardMixin, QtWidgets.QDialog):
     """
     幸运币兑换速度设置
     """
@@ -92,6 +93,7 @@ class LuckyMoneySpeedSetting(QtWidgets.QDialog):
         self._button_close.clicked.connect(self.close)
 
         self.load_setting()
+        self._mark_saved()
 
     @staticmethod
     def _make_spin_box(min_value: float, max_value: float, step: float, suffix: str) -> QtWidgets.QDoubleSpinBox:
@@ -177,11 +179,14 @@ class LuckyMoneySpeedSetting(QtWidgets.QDialog):
         setting = self._collect_setting()
         if update_lucky_money_setting(setting):
             self._setting = setting
+            self._mark_saved()
             QtWidgets.QMessageBox.information(self, "提示", "兑换速度已保存,下次开始执行任务时生效。")
         else:
             QtWidgets.QMessageBox.warning(self, "提示", "保存失败,请检查程序目录是否可写入。")
 
     def restore_default(self):
+        if not confirm_restore_default(self):
+            return
         """
         恢复默认速度
         """

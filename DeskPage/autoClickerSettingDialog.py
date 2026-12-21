@@ -1,4 +1,5 @@
 from PySide6 import QtWidgets
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
 
 from Utils.loadResources import (
     DEFAULT_AUTO_CLICKER_SETTING,
@@ -7,7 +8,7 @@ from Utils.loadResources import (
 )
 
 
-class AutoClickerSetting(QtWidgets.QDialog):
+class AutoClickerSetting(UnsavedGuardMixin, QtWidgets.QDialog):
     """
     鼠标连点设置：触发键 + 点击键 + 频率
     """
@@ -135,6 +136,7 @@ class AutoClickerSetting(QtWidgets.QDialog):
         self._button_close.clicked.connect(self.close)
 
         self.load_setting()
+        self._mark_saved()
 
     def _on_mode_changed(self, _index=None):
         """
@@ -201,7 +203,17 @@ class AutoClickerSetting(QtWidgets.QDialog):
         那就自动把触发方式改成键盘触发，让保存一定成功且可预期。
         """
         hint: str = ""
-        if (setting["mode"] == "toggle"
+        if (setting["mode"] == "hold"
+                and setting["trigger_type"] == "mouse"
+                and setting["trigger_button"] == setting["click_button"]):
+            setting = dict(setting)
+            setting["mode"] = "auto"
+            _cn = self.CN_BUTTON.get(setting["click_button"], setting["click_button"])
+            hint = (f"\n\n已自动把触发模式改为「全自动连点」。\n"
+                    f"原因：按住模式下触发键不能和连点键相同（都是{_cn}），"
+                    f"否则连点注入的点击会把自己关掉。\n"
+                    f"全自动模式不需要触发键，点开始后一直连点，按停止或鼠标中键结束。")
+        elif (setting["mode"] == "toggle"
                 and setting["trigger_type"] == "mouse"
                 and setting["trigger_button"] == setting["click_button"]):
             setting = dict(setting)
@@ -220,6 +232,7 @@ class AutoClickerSetting(QtWidgets.QDialog):
         setting, hint = self._autofix(self._collect_setting())
         if update_auto_clicker_setting(setting):
             self._setting = setting
+            self._mark_saved()
             # 界面同步成实际保存的值，免得看到的和存进去的不一致
             self.load_setting()
             QtWidgets.QMessageBox.information(self, "提示",
@@ -229,6 +242,8 @@ class AutoClickerSetting(QtWidgets.QDialog):
 
     def restore_default(self):
         """恢复默认配置"""
+        if not confirm_restore_default(self):
+            return
         self._setting = dict(DEFAULT_AUTO_CLICKER_SETTING)
         self.load_setting()
         self.save_setting()

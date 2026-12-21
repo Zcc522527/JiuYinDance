@@ -259,7 +259,7 @@ class MapPointTable(QtWidgets.QDialog):
                 self.__show_dialog("路线名不能为空")
                 return None
         update_map_goods_point_list(_map_point_list)
-        self.__show_dialog("保存成功,请重启脚本")
+        self.__show_dialog("采集路线已保存，下次开始任务时生效")
 
     def _update_combox_map_goods_point(self):
         """

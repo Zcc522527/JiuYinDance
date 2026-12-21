@@ -3,6 +3,8 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 from DeskFunc.QtConnect.connect import TaskConnect
+from DeskPage.mainPage import APP_STYLE
+from Utils.version import APP_NAME, APP_TITLE, APP_VERSION
 import configparser
 import os
 
@@ -31,108 +33,71 @@ def load_dpi_config():
 
 
 def prompt_dpi_mode_selection():
-    """使用tkinter弹窗提示用户选择DPI模式"""
+    """首次运行（没有 app_config.ini）时用 tkinter 选择界面缩放模式。
+
+    只用标准库 tkinter，不依赖 ttkbootstrap，保证新构建首次启动也能弹出选择框。
+    """
     try:
         import tkinter as tk
-        import ttkbootstrap as ttk
-        from ttkbootstrap import Style
 
-        # 创建样式，但不使用会创建主窗口的 Style.master
         root = tk.Tk()
-        root.withdraw()  # 隐藏主窗口
-        style = Style(theme='flatly')
+        root.withdraw()
 
-        # 创建独立的对话框窗口
         dialog = tk.Toplevel(root)
-        dialog.title("DPI模式选择")
+        dialog.title("界面缩放模式（首次运行）")
         dialog.resizable(False, False)
-
-        # 设置窗口为模态
         dialog.transient()
         dialog.grab_set()
 
-        # 居中显示对话框
         dialog.update_idletasks()
-        x = (dialog.winfo_screenwidth() // 2) - (420 // 2)
-        y = (dialog.winfo_screenheight() // 2) - (200 // 2)
-        dialog.geometry(f"420x300+{x}+{y}")
+        x = (dialog.winfo_screenwidth() // 2) - (440 // 2)
+        y = (dialog.winfo_screenheight() // 2) - (210 // 2)
+        dialog.geometry(f"440x210+{x}+{y}")
 
-        # 主框架
-        main_frame = ttk.Frame(dialog, padding="20 20 20 10")
-        main_frame.pack(fill="both", expand=True)
-        # 添加消息文本
-        message_text = ("【特别注意】：\n"
-                        "此脚本只支持【经典模式】\n"
-                        "【极致模式】将无法使用涉及鼠标相关的功能。谨慎选择。\n\n"
-                        "【如何查看自己的游戏设置】：\n"
-                        "1： 游戏默认为“经典模式”\n"
-                        "2：打开游戏登录界面-->右下角“游戏设置”-->“游戏窗口缩放设置”\n"
-                        "游戏的缩放设置需要与此脚本的DPI设置保持一致。不然脚本的识别会出现误差。")
-        label = ttk.Label(main_frame,
-                          text=message_text,
-                          wraplength=380,
-                          justify="left",
-                          font=("微软雅黑", 10))
-        label.pack(pady=(0, 20))
+        message_text = (
+            "请选择与游戏「游戏窗口缩放设置」一致的界面缩放模式：\n\n"
+            "· 经典模式（推荐）：游戏默认设置，对应「游戏设置 → 游戏窗口缩放设置 = 经典」\n"
+            "· 极致模式：仅当游戏使用极致模式缩放时选择，部分鼠标相关功能可能失效\n\n"
+            "脚本按屏幕像素识别图标，两处缩放不一致会导致识别不到。\n"
+            "之后可在菜单「配置 → 界面缩放模式」里切换，重启程序生效。"
+        )
+        label = tk.Label(dialog, text=message_text, justify="left", wraplength=400,
+                         font=("Microsoft YaHei", 10))
+        label.pack(padx=16, pady=(14, 10))
 
-        # 按钮框架
-        button_frame = ttk.Frame(main_frame)
-        button_frame.pack(pady=10)
+        button_frame = tk.Frame(dialog)
+        button_frame.pack(pady=8)
 
-        # 返回值变量
         result = tk.IntVar(value=0)
 
-        # 经典模式按钮
         def choose_classic():
             result.set(0)
             root.quit()
-            root.destroy()
 
-        # 极致模式按钮
         def choose_extreme():
             result.set(2)
             root.quit()
-            root.destroy()
 
-        # 创建样式化的按钮
-        classic_btn = ttk.Button(button_frame,
-                                 text="经典模式(推荐使用)",
-                                 command=choose_classic,
-                                 width=15,
-                                 bootstyle="success")  # 绿色主题
+        classic_btn = tk.Button(button_frame, text="经典模式（推荐）", width=18,
+                                command=choose_classic)
         classic_btn.pack(side="left", padx=10)
-        extreme_btn = ttk.Button(button_frame,
-                                 text="极致模式(不推荐)",
-                                 command=choose_extreme,
-                                 width=15,
-                                 bootstyle="primary")  # 蓝色主题
+        extreme_btn = tk.Button(button_frame, text="极致模式", width=14,
+                                command=choose_extreme)
         extreme_btn.pack(side="left", padx=10)
-        # 处理窗口关闭事件
-        def on_closing():
-            result.set(0)  # 默认选择经典模式
-            root.quit()
-            root.destroy()
 
-        dialog.protocol("WM_DELETE_WINDOW", on_closing)
+        dialog.protocol("WM_DELETE_WINDOW", choose_classic)
 
-        # 启动事件循环
         root.mainloop()
 
-        # 获取用户选择的模式
         mode = result.get()
-
-        # 销毁根窗口
         try:
             root.destroy()
-        except tk.TclError:
-            pass  # 窗口可能已经销毁
-
-        # 保存用户选择
+        except Exception:
+            pass
         save_dpi_config(mode)
         return mode
     except Exception as e:
-        # 如果tkinter不可用，默认返回经典模式
-        print(f"创建选择对话框失败: {e}")
+        print(f"创建界面缩放选择对话框失败: {e}，默认使用经典模式")
         save_dpi_config(0)
         return 0
 
@@ -352,30 +317,17 @@ if __name__ == '__main__':
     # 可以在界面中显示当前DPI模式
     mode_name = "极致模式" if dpi_mode == 2 else "经典模式"
 
-    w.setWindowTitle(f"九阴日常助手({mode_name})")
+    w.setWindowTitle(f"{APP_NAME}({mode_name}) v{APP_VERSION}")
+    app.setStyleSheet(APP_STYLE)
 
-    w.log_print(f"当前DPI模式: 【{mode_name}】\n请确保游戏游戏设置与此脚本的DPI缩放设置一致。\n")
-
+    w.log_print(f"{APP_TITLE} 已启动 · 界面缩放：{mode_name}（需与游戏「游戏窗口缩放设置」一致）")
     if get_log_file is not None:
         try:
-            w.log_print(f"运行日志文件: {get_log_file()}")
+            w.log_print(f"运行日志：{get_log_file()}")
         except Exception:
             pass
-
-    w.log_print(f"更新日期: 2026-12-19\n"
-                "更新内容: \n"
-                "1、视觉识别核心改用 Rust 实现（jiuyin_vision.dll）：AVX-512 VNNI 点积 + 多模板并行，\n"
-                "   ROI 场景模板匹配快约 1.5~2.6 倍；只对 ROI 区域做灰度化，省掉整帧颜色转换\n"
-                "   （没有 AVX-512 VNNI 的电脑自动回退原 OpenCV 路径，性能不变）\n"
-                "2、新增“自动喝酒(练酒量)”任务：背包里右键喝酒，按酒量档位(小15/中25/大35/海量45秒)或固定间隔等下一碗防醉\n"
-                "3、喝酒设置：可勾选二锅头/富春水/葡萄酒、改开包键、每碗等待秒数、最多喝几碗(0不限)\n"
-                "4、酒名模板放 Resources/ImageTemplate/PicDrinkWine/，缺模板的酒种自动跳过，三种都缺时提示后正常结束\n"
-                "5、团练/授业：按键匹配后加一道灰度复核，压掉“没这个按键却当成按键”的误识别\n"
-                "6、团练/授业：连续几轮一个按键都没识别到时，改用自适应阈值再找一遍（夜间不再整条栏都找不到）\n"
-                "7、幽灵键鼠改成进程级单例：反复取用不再重复建对象，驱动重新加载后所有调用方一起生效\n"
-                "8、世界竞拍：扫描间隔 0.5 秒 + 整屏只预处理一次并发匹配，不再空转吃满一个核\n"
-                "9、挑战点兑换：每轮只截一次图，鼠标移动/按下释放压到最低，默认档位改为极速\n"
-                "10、日志每分钟输出一次进程 CPU 占用，任何任务都能直接看数")
+    w.log_print("步骤：① 选任务　② 勾游戏窗口　③ 开始执行；鼠标中键或「停止」按钮可随时停止")
+    w.log_print("操作说明与常见问题见「帮助 → 功能说明」，完整更新见「帮助 → 更新日志」")
 
     w.show()
 

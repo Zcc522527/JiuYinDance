@@ -248,7 +248,7 @@ class SkillSetting(QtWidgets.QDialog):
 
         # 保存所有技能组数据
         update_skill_group_list(_skill_dict=all_skill_groups)
-        QtWidgets.QMessageBox.information(self, '提示', "保存成功,请重启脚本!")
+        QtWidgets.QMessageBox.information(self, '提示', "技能设置已保存，下次开始任务时生效。")
 
 
 if __name__ == '__main__':

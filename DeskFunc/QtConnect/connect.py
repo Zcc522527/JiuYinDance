@@ -1,5 +1,7 @@
 import time
 
+from PySide6 import QtCore, QtGui, QtWidgets
+
 from DeskFunc.QThTask.QthMapGoods import MapGoodsQth
 from DeskFunc.QThTask.QthMoneyCard import OpenGiftCard
 from DeskPage.fuctionPage import TaskEnum
@@ -25,6 +27,7 @@ from DeskFunc.QThTask.QthAutoSkill import AutoSkillQth
 from DeskFunc.QThTask.QthAutoClicker import AutoClickerQth
 from DeskFunc.QThTask.QthLingXiaoCity import LingXiaoCityQth
 from DeskFunc.QThTask.QthDrinkWine import DrinkWineQth
+from Utils.version import APP_NAME, APP_TITLE
 
 
 _windows_hwnd_save: dict = {}
@@ -43,6 +46,16 @@ class TaskConnect(MainUI):
         # 配置文件缺失/写坏时整个模块导入失败，连界面都出不来，只能看到一串堆栈。
         # 挪进来以后至少 QApplication 已经起来了，异常在正常启动流程里报。
         self.file_config = GetConfig()
+        self._driver_ready = False
+        self._active_task_name: str = ""
+        self._force_quit = False
+        self._close_to_tray = False
+        self._always_on_top = False
+        self._tray = None
+        self._config_menu = None
+        self._init_window_options_menu()
+        self._init_tray()
+        self.task_tab_windows.task_changed.connect(self._on_task_changed)
         self._init_driver()
         self._init_game_windows_hwnd()
 
@@ -178,24 +191,90 @@ class TaskConnect(MainUI):
             self.qth_drink_wine,            # 自动喝酒
         )
 
-    def closeEvent(self, event):
-        """
-        关闭窗口前先停掉全局监听与所有任务线程,避免线程运行中被销毁导致
-        进程崩溃(触发Windows错误报告,整机卡顿一下)。线程全部退出后再关闭设备。
-        """
+    # ------------------------------------------------------------------ 窗口选项 / 托盘
+
+    def _init_window_options_menu(self):
+        """在「配置」菜单追加窗口行为开关：关闭到托盘、窗口置顶。"""
+        for action in self.menuBar().actions():
+            menu = action.menu()
+            if menu is not None and "配置" in action.text().replace("&", ""):
+                self._config_menu = menu
+                break
+        if self._config_menu is None:
+            self._config_menu = self.menuBar().addMenu("配置")
+        self._config_menu.addSeparator()
+        self.action_close_to_tray = QtGui.QAction("关闭时最小化到托盘（任务后台继续）", self)
+        self.action_close_to_tray.setCheckable(True)
+        self.action_close_to_tray.setChecked(False)
+        self.action_close_to_tray.toggled.connect(self._on_close_to_tray_toggled)
+        self._config_menu.addAction(self.action_close_to_tray)
+        self.action_always_on_top = QtGui.QAction("窗口置顶", self)
+        self.action_always_on_top.setCheckable(True)
+        self.action_always_on_top.toggled.connect(self._on_always_on_top_toggled)
+        self._config_menu.addAction(self.action_always_on_top)
+
+    def _on_close_to_tray_toggled(self, checked: bool):
+        self._close_to_tray = bool(checked)
+        if checked and self._tray is None:
+            self.log_print("当前系统不支持系统托盘，无法最小化到托盘")
+
+    def _on_always_on_top_toggled(self, checked: bool):
+        self._always_on_top = bool(checked)
+        was_visible = self.isVisible()
+        self.setWindowFlag(QtCore.Qt.WindowType.WindowStaysOnTopHint, self._always_on_top)
+        if was_visible:
+            self.show()
+
+    def _init_tray(self):
+        """系统托盘：后台运行时可恢复窗口 / 停止任务 / 退出。"""
+        if not QtWidgets.QSystemTrayIcon.isSystemTrayAvailable():
+            self._tray = None
+            return
+        icon = self.windowIcon()
+        if icon.isNull():
+            icon = QtGui.QIcon("./_internal/Resources/logo/logo.ico")
+        tray = QtWidgets.QSystemTrayIcon(icon, self)
+        tray.setToolTip(APP_TITLE)
+        menu = QtWidgets.QMenu()
+        act_show = menu.addAction("显示主窗口")
+        act_show.triggered.connect(self._show_from_tray)
+        self._tray_action_stop = menu.addAction("停止当前任务")
+        self._tray_action_stop.triggered.connect(self._stop_from_tray)
+        menu.addSeparator()
+        act_quit = menu.addAction("退出程序")
+        act_quit.triggered.connect(self._quit_from_tray)
+        tray.setContextMenu(menu)
+        tray.activated.connect(self._on_tray_activated)
+        tray.show()
+        self._tray = tray
+
+    def _on_tray_activated(self, reason):
+        if reason in (QtWidgets.QSystemTrayIcon.ActivationReason.Trigger,
+                      QtWidgets.QSystemTrayIcon.ActivationReason.DoubleClick):
+            self._show_from_tray()
+
+    def _show_from_tray(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _stop_from_tray(self):
+        if _run_task_status:
+            self._stop_from_ui()
+
+    def _quit_from_tray(self):
+        self._force_quit = True
+        self.close()
+        QtWidgets.QApplication.quit()
+
+    def _shutdown_all(self):
+        """停监听、停全部任务线程并等待退出、关闭设备（真正退出时调用）。"""
         try:
-            # 1.停止全局鼠标监听
             self.toggle_global_mouse_monitoring(False)
-
-            # 2.通知所有任务线程停止（押镖也在 _stop_run_task 里一起停）
             self._stop_run_task()
-
-            # 3.等待正在运行的线程退出(单个最多3秒,防止销毁运行中的线程)
             for _th in self._all_task_threads():
                 if _th.isRunning():
                     _th.wait(3000)
-
-            # 4.关闭幽灵键鼠设备
             try:
                 if GetGhostDriver.dll is not None:
                     SetGhostBoards().close_device()
@@ -203,6 +282,50 @@ class TaskConnect(MainUI):
                 pass
         except Exception:
             pass
+
+    def closeEvent(self, event):
+        """
+        关闭窗口：任务运行中先确认；支持最小化到托盘后台继续；真正退出时停线程关设备。
+        """
+        if self._force_quit:
+            self._shutdown_all()
+            event.accept()
+            return
+        if _run_task_status:
+            msg = QtWidgets.QMessageBox(self)
+            msg.setWindowTitle("任务正在运行")
+            msg.setIcon(QtWidgets.QMessageBox.Icon.Question)
+            msg.setText(f"「{self._active_task_name or '当前任务'}」正在运行。\n"
+                        "关闭窗口会停止任务；也可以最小化到托盘让它在后台继续。")
+            _btn_min = msg.addButton("最小化到托盘", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+            _btn_exit = msg.addButton("停止并退出", QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
+            _btn_cancel = msg.addButton("取消", QtWidgets.QMessageBox.ButtonRole.RejectRole)
+            msg.setDefaultButton(_btn_cancel)
+            if self._tray is None:
+                _btn_min.setEnabled(False)
+                _btn_min.setToolTip("当前系统不支持托盘")
+            msg.exec()
+            _clicked = msg.clickedButton()
+            if _clicked is _btn_min and self._tray is not None:
+                self.hide()
+                if self._tray is not None:
+                    self._tray.showMessage(APP_NAME, "任务仍在后台运行，双击托盘图标可恢复窗口。",
+                                           QtWidgets.QSystemTrayIcon.MessageIcon.Information, 3000)
+                event.ignore()
+                return
+            if _clicked is not _btn_exit:
+                event.ignore()
+                return
+            self._shutdown_all()
+            event.accept()
+            return
+        if self._close_to_tray and self._tray is not None:
+            self.hide()
+            self._tray.showMessage(APP_NAME, "已最小化到托盘，右键托盘图标可退出。",
+                                   QtWidgets.QSystemTrayIcon.MessageIcon.Information, 2500)
+            event.ignore()
+            return
+        self._shutdown_all()
         event.accept()
 
     def _init_driver(self):
@@ -215,14 +338,18 @@ class TaskConnect(MainUI):
         if GetGhostDriver.dll is not None:
             SetGhostBoards().open_device()  # 启动幽灵键鼠标
             if SetGhostBoards().check_usb_connect():
-                self.log_print("幽灵键鼠加载成功。\n如有疑问，请查看“帮助”-“功能说明”\n")
+                self._driver_ready = True
+                self.log_print("幽灵键鼠已就绪（USB 连接正常）。\n如有疑问，请查看「帮助」→「功能说明」")
                 SetGhostMouse().set_mouse_movement_speed(8)  # 初始化鼠标移动速度
                 return True
-            else:
-                self.log_print("未检测到usb设备,请检查后重试\n")
+            self._driver_ready = False
+            self.log_print("没有检测到幽灵键鼠 U 盘：请把 U 盘插到 USB 口后重新打开本程序"
+                           "（购买/安装说明见「帮助」→「功能说明」）")
         else:
-            self.log_print("幽灵键鼠驱动加载失败,请确认是否缺失了驱动文件,请检查后重试\n")
-        self.windows_get.push_button_run_windows.setEnabled(False)  # 未检测到驱动，把执行按钮禁用掉
+            self._driver_ready = False
+            self.log_print("幽灵键鼠驱动加载失败：请确认程序目录完整，或重新解压程序后再试"
+                           "（说明见「帮助」→「功能说明」）")
+        self._refresh_run_button_state()
         return False
 
     """
@@ -266,6 +393,55 @@ class TaskConnect(MainUI):
         _run_task_status = False
         self._stop_run_task()
 
+    @staticmethod
+    def _hwnd_label(hwnd) -> str:
+        for _name, _value in _windows_hwnd_save.items():
+            if _value == hwnd:
+                return _name
+        return str(hwnd)
+
+    def _has_game_window(self) -> bool:
+        return bool(_windows_hwnd_save)
+
+    @staticmethod
+    def _restyle_button(button):
+        try:
+            button.style().unpolish(button)
+            button.style().polish(button)
+        except Exception:
+            pass
+
+    def _refresh_run_button_state(self):
+        """按「是否运行中 / 驱动是否就绪 / 是否有游戏窗口 / 任务素材是否就绪」统一决定主按钮。"""
+        global _run_task_status
+        btn = self.windows_get.push_button_run_windows
+        if _run_task_status:
+            return
+        task = self.task_tab_windows.get_task_active()
+        task_name = self.task_tab_windows.selected_task_name()
+        if task != TaskEnum.none_selected and not self.task_tab_windows.is_task_available(task):
+            btn.setText(f"{task_name}（素材未就绪）")
+            btn.setEnabled(False)
+            btn.setObjectName("runButton")
+        elif not self._driver_ready:
+            btn.setText("未检测到幽灵键鼠")
+            btn.setEnabled(False)
+            btn.setObjectName("runButton")
+        elif not self._has_game_window():
+            btn.setText("未找到游戏窗口")
+            btn.setEnabled(False)
+            btn.setObjectName("runButton")
+        else:
+            btn.setText(f"开始执行：{task_name}")
+            btn.setEnabled(True)
+            btn.setObjectName("runButton")
+        self._restyle_button(btn)
+
+    def _on_task_changed(self, _task):
+        global _run_task_status
+        if not _run_task_status:
+            self._refresh_run_button_state()
+
     def _init_game_windows_hwnd(self):
         """
         检查一下游戏窗口
@@ -276,31 +452,39 @@ class TaskConnect(MainUI):
         def __save_dict(hwnd_list: list):
             """
             将获取到的窗口句柄放入全局变量中方便调用
-            :param hwnd_list:
-            :return:
             """
             _windows_hwnd_save.clear()
             for index_h in range(len(hwnd_list)):
                 _windows_hwnd_save[f"窗口:{index_h+1}"] = hwnd_list[index_h]
 
         _windows_list: list = WindowsHandle().get_windows_handle()
-        if len(_windows_list) == 0:
-            self.log_print("未找到窗口...")
-            self.windows_get.push_button_run_windows.setEnabled(False)  # 未检测到驱动，把执行按钮禁用掉
+        # 同一个窗口句柄只保留一份，避免重复计数把单窗口任务判成多开
+        _unique_windows: list = []
+        for _h in _windows_list:
+            if _h not in _unique_windows:
+                _unique_windows.append(_h)
+        if len(_unique_windows) == 0:
+            self.log_print("未找到游戏窗口：请先打开游戏并进入经典模式，再点「获取窗口」")
             self.windows_get.push_button_test_windows.setEnabled(False)
+            self.windows_get.get_windows([])
+            self._refresh_run_button_state()
         else:
             self.windows_get.push_button_test_windows.setEnabled(True)
-            self.windows_get.push_button_run_windows.setEnabled(True)  # 未检测到驱动，把执行按钮禁用掉
-            __save_dict(_windows_list)
-            self.windows_get.get_windows(_windows_hwnd_save.keys())
+            __save_dict(_unique_windows)
+            self.windows_get.get_windows(list(_windows_hwnd_save.keys()))
+            self._refresh_run_button_state()
 
     def _get_windows_hwnd_list(self) -> list:
         """
-        获取当前窗口有哪些窗口句柄被勾选了
+        获取当前窗口有哪些窗口句柄被勾选了（去重并保持勾选顺序）
         :return:
         """
-        _checked_hwnd_list: list = self.windows_get.get_windows_checked()
-        xx_hwnd_list: list = [_windows_hwnd_save.get(h) for h in _checked_hwnd_list]
+        _checked_name_list: list = self.windows_get.get_windows_checked()
+        xx_hwnd_list: list = []
+        for _name in _checked_name_list:
+            _hwnd = _windows_hwnd_save.get(_name)
+            if _hwnd is not None and _hwnd not in xx_hwnd_list:
+                xx_hwnd_list.append(_hwnd)
         return xx_hwnd_list
 
     def test_hwnd(self):
@@ -308,37 +492,88 @@ class TaskConnect(MainUI):
         检测窗口是否存在
         :return:
         """
-        _checked_hwnd_list: list = self._get_windows_hwnd_list()
-        if len(_checked_hwnd_list) == 0:
-            self.log_print("未勾选窗口...")
+        _checked_name_list: list = self.windows_get.get_windows_checked()
+        if len(_checked_name_list) == 0:
+            self.log_print("请先点「获取窗口」并勾选至少一个游戏窗口")
             return None
-        for hwnd in _checked_hwnd_list:
+        for _name in _checked_name_list:
+            hwnd = _windows_hwnd_save.get(_name)
+            if hwnd is None:
+                continue
             if WindowsCapture().windows_handle_visible(hwnd):
                 WindowsHandle().activate_windows(hwnd)
                 time.sleep(0.2)
-                self.log_print(f"窗口 {hwnd} 已激活")
+                self.log_print(f"已切到 {_name}（句柄 {hwnd}）")
                 time.sleep(1)
             else:
-                self.log_print(f"{hwnd} 未显示，请检查")
+                self.log_print(f"{_name} 未显示，请检查游戏窗口是否被最小化或关闭")
         return None
+
+    def _restore_idle_ui(self):
+        global _run_task_status
+        _run_task_status = False
+        self._active_task_name = ""
+        try:
+            self.status_bar.set_running_task("")
+        except Exception:
+            pass
+        self._refresh_run_button_state()
+
+    def _start_failure(self, message: str, detail: str = ""):
+        self.log_print(message)
+        if detail:
+            self.log_print(detail)
+        self._restore_idle_ui()
+        return False
+
+    def _stop_from_ui(self):
+        self.log_print(f"正在停止：{self._active_task_name or '当前任务'}…")
+        self.windows_get.push_button_run_windows.setText("停止中...")
+        self.windows_get.push_button_run_windows.setEnabled(False)
+        self.toggle_global_mouse_monitoring(False)
+        self._stop_run_task()
 
     def run_task(self):
         """
-        执行任务
+        执行任务 / 停止任务
         :return:
         """
         global _run_task_status
 
-        _checked_hwnd_list: list = self._get_windows_hwnd_list()
-        if len(_checked_hwnd_list) == 0:
-            self.log_print("请勾选需要执行的窗口")
-            return False
-        # 获取一下当前勾选了哪个任务
-        _widget_radio_enum: TaskEnum = self.task_tab_windows.get_task_active()
-        if not _run_task_status:
-            self.log_clear()
-            self.log_print(f"任务 {_widget_radio_enum.value} 开始执行...")
+        if _run_task_status:
+            self._stop_from_ui()
+            return None
 
+        _checked_hwnd_list: list = self._get_windows_hwnd_list()
+
+        def _need_single_window(action_name: str) -> bool:
+            if len(_checked_hwnd_list) > 1:
+                self.log_print(f"「{action_name}」只支持 1 个游戏窗口，请只勾选 1 个窗口后重试")
+                self._restore_idle_ui()
+                return False
+            return True
+
+        _widget_radio_enum: TaskEnum = self.task_tab_windows.get_task_active()
+        if _widget_radio_enum == TaskEnum.none_selected:
+            self.log_print("请先选择一个任务")
+            return False
+        if not self.task_tab_windows.is_task_available(_widget_radio_enum):
+            self.log_print(f"「{_widget_radio_enum.value}」素材未就绪："
+                           f"{self.task_tab_windows.unavailable_reason(_widget_radio_enum)}")
+            return False
+        if not self._driver_ready:
+            self.log_print("没有检测到幽灵键鼠 U 盘：请把 U 盘插到 USB 口后重新打开本程序"
+                           "（购买/安装说明见「帮助」→「功能说明」）")
+            return False
+        if len(_checked_hwnd_list) == 0:
+            self.log_print("请先点「获取窗口」并勾选至少一个游戏窗口")
+            return False
+
+        self.log_clear()
+        self.log_print(f"开始执行：{_widget_radio_enum.value}")
+        self._active_task_name = _widget_radio_enum.value
+
+        try:
             if _widget_radio_enum == TaskEnum.dance_grey:
                 """
                 团练授业
@@ -367,24 +602,28 @@ class TaskConnect(MainUI):
                 """
                 地图物资采集
                 """
-                if len(_checked_hwnd_list) > 1:
-                    self.log_print("地图采集暂时只支持一个游戏窗口，请去掉不需要的窗口")
-                    return None
+                if not _need_single_window("地图采集"):
+                    return False
                 _map_point_list: list = get_map_goods_point_list_by_selected()
                 _line_map_name: str = self.task_tab_windows.task_life_work.combo_box_goods_point_selected.currentText()
                 if len(_map_point_list) == 0:
-                    self.log_print(f"路线 {_line_map_name} 没有坐标,请重写选择路线")
-                    return None
+                    return self._start_failure(f"「地图采集」路线 {_line_map_name} 没有坐标，请到「配置 → 采集路线…」补全后再试")
                 self.qth_map_get.get_param(windows_handle=_checked_hwnd_list[0], map_goods_point_list=_map_point_list)
                 self.qth_map_get.start()
             elif _widget_radio_enum == TaskEnum.express_transportation:
                 """
                 押镖
                 """
-                if len(_checked_hwnd_list) > 1:
-                    self.log_print("暂时只支持控制一个游戏窗口!")
-                    return None
-                _truck_car_sum: int = int(self.task_tab_windows.task_activity.input_line_express_transportation.text())
+                if not _need_single_window("押镖任务"):
+                    return False
+                _text: str = self.task_tab_windows.task_activity.input_line_express_transportation.text().strip()
+                try:
+                    _truck_car_sum: int = int(_text)
+                    if _truck_car_sum < 1:
+                        raise ValueError("too small")
+                except ValueError:
+                    return self._start_failure(
+                        f"「押镖任务」的执行次数请填 1 或更大的整数（当前为“{_text}”，留空时请填 1）")
                 self.qth_truck_find.get_param(_checked_hwnd_list[0], _truck_car_sum)
                 self.qth_truck_find.start()
             elif _widget_radio_enum == TaskEnum.xj_secret_scene:
@@ -397,37 +636,39 @@ class TaskConnect(MainUI):
                 """
                 世界竞拍
                 """
-                if len(_checked_hwnd_list) > 1:
-                    self.log_print("暂时只支持控制一个游戏窗口!")
-                    return None
-                # 获取一下表格中的价格
-                _product: list = self.task_tab_windows.task_other.widget_world_market.get_table_content()
-                _scan_product_num: int = int(self.task_tab_windows.task_other.widget_world_market.scan_product_num_select.currentText())
-                self.qth_market.get_param(_checked_hwnd_list[0], product_price_list=_product, scan_product_num=_scan_product_num)
+                if not _need_single_window("世界竞拍"):
+                    return False
+                _market_widget = self.task_tab_windows.task_other.widget_world_market
+                _product: list = _market_widget.get_table_content()
+                if not any(str(_row.get("max_price", "")).strip() for _row in _product):
+                    return self._start_failure("世界竞拍：还没有填任何「最大竞拍价格」，请点「竞拍设置」填好并保存后再开始")
+                _scan_product_num: int = int(_market_widget.scan_product_num_select.currentText())
+                self.qth_market.get_param(_checked_hwnd_list[0], product_price_list=_product,
+                                          scan_product_num=_scan_product_num)
                 self.qth_market.start()
             elif _widget_radio_enum == TaskEnum.day_study_skill:
                 """
                 每日演练
                 """
-                if len(_checked_hwnd_list) > 1:
-                    self.log_print("暂时只支持控制一个游戏窗口!")
-                    return None
+                if not _need_single_window("每日演练"):
+                    return False
                 self.qth_skill_dance.get_param(_checked_hwnd_list)
                 self.qth_skill_dance.start()
             elif _widget_radio_enum == TaskEnum.farmer_task:
                 """
                 农夫任务
                 """
-                if len(_checked_hwnd_list) > 1:
-                    self.log_print("暂时只支持控制一个游戏窗口!")
-                    return None
+                if not _need_single_window("农夫种植"):
+                    return False
                 _scan_product_num: int = (self.task_tab_windows.task_life_work.input_line_farmer_number.value())
                 self.qth_farmer_picking_crops.get_param(_checked_hwnd_list[0], _scan_product_num)
                 self.qth_farmer_picking_crops.start()
             elif _widget_radio_enum == TaskEnum.challenge_point_2_book:
-                if len(_checked_hwnd_list) > 1:
-                    self.log_print("暂时只支持控制一个游戏窗口!")
-                    return None
+                """
+                挑战点兑换书页
+                """
+                if not _need_single_window("挑战点兑换书页"):
+                    return False
                 self.qth_change_2_book.init_task_param(_checked_hwnd_list[0])
                 self.qth_change_2_book.start()
             elif _widget_radio_enum == TaskEnum.get_all_goods:
@@ -447,9 +688,8 @@ class TaskConnect(MainUI):
                 凌霄城单人挑战
                 战斗会把前台一直占着，只允许一个窗口，多开会互相抢焦点
                 """
-                if len(_checked_hwnd_list) != 1:
-                    self.log_print("凌霄城挑战只支持单个游戏窗口，请只勾选一个窗口")
-                    return None
+                if not _need_single_window("凌霄城挑战"):
+                    return False
                 self.qth_lingxiao_city.get_param(_checked_hwnd_list[0])
                 self.qth_lingxiao_city.start()
             elif _widget_radio_enum == TaskEnum.auto_skill:
@@ -473,15 +713,11 @@ class TaskConnect(MainUI):
 
             # 启用鼠标中键的全局监听
             self.toggle_global_mouse_monitoring(True)
-
-        else:
-            self.log_print(f"任务 {_widget_radio_enum.value} 停止执行...")
-            self.windows_get.push_button_run_windows.setText("停止中...")
-            self.windows_get.push_button_run_windows.setEnabled(False)
-
-            # 停止鼠标的全局监听
-            self.toggle_global_mouse_monitoring(False)
-            self._stop_run_task()
+            self.log_print("提示：随时可按鼠标中键（或点「停止」按钮）停止当前任务")
+        except Exception as exc:
+            import traceback
+            return self._start_failure(f"「{_widget_radio_enum.value}」启动失败：{exc}",
+                                       traceback.format_exc(limit=3))
         return None
 
     def _stop_run_task(self):
@@ -515,22 +751,27 @@ class TaskConnect(MainUI):
 
     def _update_task_run_status(self, task_status: bool):
         """
-        更新任务执行状态
+        更新任务执行状态：按钮文案带任务名，运行中为红色「停止：任务名」，状态栏显示任务与耗时。
         :return:
         """
         global _run_task_status
+        btn = self.windows_get.push_button_run_windows
         if task_status:
-            self.windows_get.push_button_run_windows.setText("停止执行")
-            self.windows_get.push_button_run_windows.setEnabled(True)
-            self.status_bar.run_status(True)
             _run_task_status = True  # 执行状态更新为 进行中
+            _name = self._active_task_name or self.task_tab_windows.selected_task_name()
+            self._active_task_name = _name
+            btn.setText(f"停止：{_name}")
+            btn.setEnabled(True)
+            btn.setObjectName("stopButton")
+            self._restyle_button(btn)
+            self.status_bar.set_running_task(_name)
             self.task_tab_windows.update_radio_enable(False)  # 将所有任务选项禁用
         else:
-            self.windows_get.push_button_run_windows.setText("开始执行")
-            self.windows_get.push_button_run_windows.setEnabled(True)
-            self.status_bar.run_status(False)
             _run_task_status = False  # 执行状态更新为 未开始
+            self._active_task_name = ""
+            self.status_bar.set_running_task("")
             self.task_tab_windows.update_radio_enable(True)  # 将所有任务按钮 启用
+            self._refresh_run_button_state()
 
     def truck_task_func_switch(self, step: int):
         """

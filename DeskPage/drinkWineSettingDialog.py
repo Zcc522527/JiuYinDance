@@ -13,6 +13,7 @@ import os
 import cv2
 from numpy import fromfile
 from PySide6 import QtWidgets
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
 
 from DeskPage.settingDialogCommon import make_int_spin, make_spin_box
 from Utils.loadResources import (
@@ -25,7 +26,7 @@ from Utils.loadResources import (
 )
 
 
-class DrinkWineSetting(QtWidgets.QDialog):
+class DrinkWineSetting(UnsavedGuardMixin, QtWidgets.QDialog):
     """自动喝酒设置"""
 
     PACE_ITEMS: tuple = (("按酒量档位", "capacity"), ("固定间隔", "fixed"))
@@ -86,6 +87,7 @@ class DrinkWineSetting(QtWidgets.QDialog):
             "游戏里酒量小等 buff 到 15 秒、酒量中到 25 秒再喝下一碗不会醉")
 
         self._spin_max_bowls = make_int_spin(0, 99999, 1, " 碗")
+        self._spin_max_bowls.setSpecialValueText("不限")
 
         self._spin_open_bag_wait = make_spin_box(0.1, 5.0, 0.05, " 秒")
         self._spin_open_bag_wait.setToolTip("按开包键后等多久再截图找酒")
@@ -130,6 +132,7 @@ class DrinkWineSetting(QtWidgets.QDialog):
         self._button_close.clicked.connect(self.close)
 
         self.load_setting()
+        self._mark_saved()
 
     # ------------------------------------------------------------------ 素材状态
 
@@ -239,12 +242,15 @@ class DrinkWineSetting(QtWidgets.QDialog):
         _setting = self._collect_setting()
         if update_drink_wine_setting(_setting):
             self._setting = _setting
+            self._mark_saved()
             QtWidgets.QMessageBox.information(self, "提示", "喝酒配置已保存，下次开始执行任务时生效。")
         else:
             QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
         """恢复默认配置"""
+        if not confirm_restore_default(self):
+            return
         self._setting = dict(DEFAULT_DRINK_WINE_SETTING)
         self._setting["capacity_wait"] = dict(DRINK_WINE_CAPACITY_WAIT)
         self._capacity_wait = dict(DRINK_WINE_CAPACITY_WAIT)

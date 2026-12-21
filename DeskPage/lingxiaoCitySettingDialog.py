@@ -1,4 +1,6 @@
 from PySide6 import QtWidgets
+from DeskPage.dialog_safety import UnsavedGuardMixin, confirm_restore_default
+from Utils.taskMaterials import missing_lingxiao_templates
 
 from DeskPage.settingDialogCommon import apply_spin_values, make_spin_box
 from Utils.loadResources import (
@@ -9,7 +11,7 @@ from Utils.loadResources import (
 )
 
 
-class LingXiaoCitySetting(QtWidgets.QDialog):
+class LingXiaoCitySetting(UnsavedGuardMixin, QtWidgets.QDialog):
     """
     凌霄城单人挑战设置
 
@@ -25,6 +27,7 @@ class LingXiaoCitySetting(QtWidgets.QDialog):
         self.setFixedWidth(560)
 
         self._setting: dict = get_lingxiao_city_setting()
+        self._missing_templates: list = missing_lingxiao_templates()
 
         self._combo_preset = QtWidgets.QComboBox()
         self._combo_preset.addItems(list(LINGXIAO_CITY_SPEED_PRESET.keys()) + [self.CUSTOM_PRESET])
@@ -86,6 +89,15 @@ class LingXiaoCitySetting(QtWidgets.QDialog):
         _lay_button.addWidget(self._button_close)
 
         _lay_main = QtWidgets.QVBoxLayout(self)
+        if self._missing_templates:
+            _shown = "、".join(self._missing_templates[:5])
+            _more = " 等" if len(self._missing_templates) > 5 else ""
+            _banner = QtWidgets.QLabel(
+                f"⚠ 素材未就绪：还缺 {len(self._missing_templates)} 张模板（{_shown}{_more}）。"
+                "请用「工具 → 素材工具 → 凌霄城挑战」补齐，补齐前任务不可启动。")
+            _banner.setWordWrap(True)
+            _banner.setStyleSheet("color: #b35900; background: #fff4e5; padding: 6px; border: 1px solid #f0c36d; border-radius: 4px;")
+            _lay_main.addWidget(_banner)
         _lay_main.addLayout(_form)
         _lay_main.addWidget(self._label_tip)
         _lay_main.addLayout(_lay_button)
@@ -98,6 +110,7 @@ class LingXiaoCitySetting(QtWidgets.QDialog):
         self._button_close.clicked.connect(self.close)
 
         self.load_setting()
+        self._mark_saved()
 
     @staticmethod
     def _make_spin_box(min_value: float, max_value: float, step: float) -> QtWidgets.QDoubleSpinBox:
@@ -167,11 +180,14 @@ class LingXiaoCitySetting(QtWidgets.QDialog):
         setting = self._collect_setting()
         if update_lingxiao_city_setting(setting):
             self._setting = setting
+            self._mark_saved()
             QtWidgets.QMessageBox.information(self, "提示", "凌霄城设置已保存，下次开始执行任务时生效。")
         else:
             QtWidgets.QMessageBox.warning(self, "提示", "保存失败，请检查程序目录是否可写入。")
 
     def restore_default(self):
+        if not confirm_restore_default(self):
+            return
         self._setting = dict(DEFAULT_LINGXIAO_CITY_SETTING)
         self._setting["sect_order"] = list(DEFAULT_LINGXIAO_CITY_SETTING["sect_order"])
         self.load_setting()

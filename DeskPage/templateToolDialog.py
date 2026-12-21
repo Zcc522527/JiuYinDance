@@ -121,10 +121,18 @@ TEMPLATE_GUIDES = {
     "凌霄城挑战": LINGXIAO_GUIDE,
 }
 
+# 自动喝酒：只需截背包里酒名那一小块文字
+DRINK_WINE_TEMPLATE_LIST = [
+    ("二锅头.png", "① 酒名：二锅头（背包里酒名那一小行字）"),
+    ("富春水.png", "② 酒名：富春水"),
+    ("葡萄酒.png", "③ 酒名：葡萄酒"),
+]
+
 # 多套模板集：素材工具里可以切换，避免为一个玩法单独做一套工具
 TEMPLATE_SETS: dict = {
     "狭路相逢": {"dir": TEMPLATE_DIR_NAME, "items": TEMPLATE_LIST},
     "凌霄城挑战": {"dir": "ImageTemplate/PicLingXiao", "items": LINGXIAO_TEMPLATE_LIST},
+    "自动喝酒": {"dir": "ImageTemplate/PicDrinkWine", "items": DRINK_WINE_TEMPLATE_LIST},
 }
 DEFAULT_TEMPLATE_SET = "狭路相逢"
 
@@ -340,7 +348,7 @@ class TemplateToolDialog(QtWidgets.QDialog):
 
         self._label_tip = QtWidgets.QLabel(
             "使用步骤：\n"
-            "1) 在游戏里把界面停在该素材出现的位置（例如停在“我的战斗”面板）；\n"
+            "1) 在游戏里把界面停在该素材出现的位置（例如停在“我的战斗”面板 / 打开背包停在酒名那一行）；\n"
             "2) 点“截取游戏画面”；\n"
             "3) 在画面上按住鼠标左键框选目标（只框文字/按钮本体，不要带多余的会变化的背景）；\n"
             "4) 选择要保存的模板 → 点“保存为模板”；\n"
