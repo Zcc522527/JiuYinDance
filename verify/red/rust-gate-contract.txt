@@ -1,0 +1,13 @@
+# made by 100x verify mutate
+# command: I:/Desktop/JiuYinDance-master/.venv/Scripts/python.exe verify/checks/rust_gate_property.py
+# defect: Utils/ImageUtils/FindImageTemplate.py:47 edit: 放宽有效算力上限，让大模板错误进入 Rust 路径
+# exit: 1
+# digest: a8381920eb312dbe
+FAIL  rust-gate-contract. a planted defect made the check fail at Utils/ImageUtils/FindImageTemplate.py:47: edit: 放宽有效算力上限，让大模板错误进入 Rust 路径 (exit 1)
+FAIL max_eff_is_3584
+FAIL over_cap(26x144)
+FAIL over_cap(32x113)
+FAIL over_cap(48x84)
+FAIL over_cap(80x80)
+FAIL over_cap(92x117)
+结果: 45 项通过, 6 项失败

@@ -7,8 +7,8 @@
   },
   {
     "file": "Utils/ImageUtils/FindImageTemplate.py",
-    "find": "    if tw == 64 and eff > 2048:\n        return False\n",
-    "replace": "    if False:\n        return False\n",
+    "find": "    if tw == 64 and eff > 2048:",
+    "replace": "    if False:",
     "why": "移除 64 宽模板例外"
   },
   {

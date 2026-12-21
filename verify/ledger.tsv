@@ -1,0 +1,2 @@
+id	kind	property	covers	covers_hash	command	level	red	status	checked_at	commit	ran_hash
+rust-gate-contract	invariant	对任意模板尺寸，_rust_effective_pixels 等于 ceil(w/64)*64*h；_rust_worth 在有效算力超 3584、64 宽模板 eff>2048 或搜索像素*eff<2e7 时为 False，在已标定整帧快路径模板上为 True；_roi_bounds 始终把 ROI 夹在画面内并保证非空	Utils/ImageUtils/FindImageTemplate.py	8b20ce771f55dd67	I:/Desktop/JiuYinDance-master/.venv/Scripts/python.exe verify/checks/rust_gate_property.py	sampled	verify/red/rust-gate-contract.txt	holds	2026-12-21T13:38:27Z	8eed299	8b20ce771f55dd67

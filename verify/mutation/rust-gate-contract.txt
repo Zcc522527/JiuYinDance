@@ -1,0 +1,23 @@
+$ I:/Desktop/JiuYinDance-master/.venv/Scripts/python.exe verify/checks/rust_gate_property.py
+mutate rust-gate-contract
+files Utils/ImageUtils/FindImageTemplate.py
+planted 8 edits from the list you wrote.
+killed    8. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     8 of 8 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    Utils/ImageUtils/FindImageTemplate.py:47  edit: 放宽有效算力上限，让大模板错误进入 Rust 路径. exit 1
+  killed    Utils/ImageUtils/FindImageTemplate.py:65  edit: 移除 64 宽模板例外. exit 1
+  killed    Utils/ImageUtils/FindImageTemplate.py:56  edit: 有效算力改回原始像素数，丢掉 64 字节行对齐. exit 1
+  killed    Utils/ImageUtils/FindImageTemplate.py:48  edit: 最小工作量门槛清零，小搜索面积也送 Rust. exit 1
+  killed    Utils/ImageUtils/FindImageTemplate.py:67  edit: 门槛边界从 >= 改为 >，恰好等于门槛时行为改变. exit 1
+  killed    Utils/ImageUtils/FindImageTemplate.py:78  edit: 去掉下界夹取，负坐标 ROI 不再被修正. exit 1
+  killed    Utils/ImageUtils/FindImageTemplate.py:80  edit: 去掉 x2 非空保护，倒序 ROI 会产生 x2<=x1. exit 1
+  killed    Utils/ImageUtils/FindImageTemplate.py:81  edit: 去掉 y2 非空保护，倒序 ROI 会产生 y2<=y1. exit 1
