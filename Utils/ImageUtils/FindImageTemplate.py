@@ -61,14 +61,18 @@ def _try_rust_roi_match(im_source, templates, thresholds, max_cnts, rois, to_gra
     每个模板都带合法 ROI 时，只需要 ROI 范围内的灰度像素；
     不再对整帧做 BGR2RGB + 灰度（原来 1904x1001 全图转换要耗 4ms 左右），
     只转换各 ROI 区域并贴到一张同尺寸的灰度图里交给 Rust 匹配，坐标语义与全图路径完全一致。
+    真机三种截图方式（BitBlt / PrintWindow / 屏幕区域）产出的都是 4 通道 BGRA，
+    这里必须一并接受，否则该快速通道在真机上永远进不来（只剩 cv2 路径）。
     条件不满足（灰度入参 / 无 ROI / 模板尺寸不合法等）返回 None，由调用方走原路径。
     """
     if (_RUST_VISION is None or not _RUST_VISION.available() or not to_gray
             or not isinstance(im_source, np.ndarray)
-            or im_source.dtype != np.uint8 or im_source.ndim != 3 or im_source.shape[2] != 3):
+            or im_source.dtype != np.uint8 or im_source.ndim != 3
+            or im_source.shape[2] not in (3, 4)):
         return None
     src = np.asarray(im_source)
     sh, sw = src.shape[:2]
+    _bgr_to_rgb = cv2.COLOR_BGRA2RGB if src.shape[2] == 4 else cv2.COLOR_BGR2RGB
     tpl_list: list = []
     idx_list: list = []
     regions: list = []
@@ -103,8 +107,9 @@ def _try_rust_roi_match(im_source, templates, thresholds, max_cnts, rois, to_gra
     try:
         gray = np.zeros((sh, sw), dtype=np.uint8)
         for (x1, y1, x2, y2) in regions:
-            # 与原前处理严格一致：BGR2RGB -> 再按 BGR2GRAY 权重转灰度
-            gray[y1:y2, x1:x2] = _to_gray(cv2.cvtColor(src[y1:y2, x1:x2], cv2.COLOR_BGR2RGB))
+            # 与原前处理严格一致：BGR/BGRA→RGB（丢弃 alpha）→ 再按 BGR2GRAY 权重转灰度
+            patch = cv2.cvtColor(src[y1:y2, x1:x2], _bgr_to_rgb)
+            gray[y1:y2, x1:x2] = _to_gray(patch)
         raw = _RUST_VISION.match_many(
             gray, tpl_list,
             [thresholds[i] for i in idx_list],
