@@ -291,6 +291,9 @@ class TaskConnect(MainUI):
     def _quit_from_tray(self):
         self._force_quit = True
         self.close()
+        if not self._force_quit:
+            # 关窗被取消（例如竞拍表有未保存修改点了「取消」），不退出
+            return
         QtWidgets.QApplication.quit()
 
     def _shutdown_all(self):
@@ -314,7 +317,10 @@ class TaskConnect(MainUI):
         关闭窗口：任务运行中先确认；支持最小化到托盘后台继续；真正退出时停线程关设备。
         """
         if self._force_quit:
-            self._hide_child_windows()
+            if not self._hide_child_windows():
+                self._force_quit = False
+                event.ignore()
+                return
             self._shutdown_all()
             event.accept()
             return
@@ -334,7 +340,9 @@ class TaskConnect(MainUI):
             msg.exec()
             _clicked = msg.clickedButton()
             if _clicked is _btn_min and self._tray is not None:
-                self._hide_child_windows()
+                if not self._hide_child_windows():
+                    event.ignore()
+                    return
                 self.hide()
                 if self._tray is not None:
                     self._tray.showMessage(APP_NAME, "任务仍在后台运行，双击托盘图标可恢复窗口。",
@@ -344,29 +352,41 @@ class TaskConnect(MainUI):
             if _clicked is not _btn_exit:
                 event.ignore()
                 return
-            self._hide_child_windows()
+            if not self._hide_child_windows():
+                event.ignore()
+                return
             self._shutdown_all()
             event.accept()
             return
         if self._close_to_tray and self._tray is not None:
-            self._hide_child_windows()
+            if not self._hide_child_windows():
+                event.ignore()
+                return
             self.hide()
             self._tray.showMessage(APP_NAME, "已最小化到托盘，右键托盘图标可退出。",
                                    QtWidgets.QSystemTrayIcon.MessageIcon.Information, 2500)
             event.ignore()
             return
-        self._hide_child_windows()
+        if not self._hide_child_windows():
+            event.ignore()
+            return
         self._shutdown_all()
         event.accept()
 
-    def _hide_child_windows(self):
-        """主窗口退出/收托盘时，把独立显示的子窗口（世界竞拍价格表）一起收掉，避免进程残留。"""
+    def _hide_child_windows(self) -> bool:
+        """主窗口退出/收托盘时，把独立显示的子窗口（世界竞拍价格表）一起收掉，避免进程残留。
+        竞拍表有未保存修改时走它自己的 closeEvent 确认：点「确定」才收起，点「取消」保持可见并返回 False，
+        调用方据此取消本次关窗/收托盘，避免静默丢弃未保存的竞拍价格。"""
         try:
             market = getattr(self.task_tab_windows.task_other, "widget_world_market", None)
             if market is not None and market.isVisible():
-                market.hide()
+                # close() 无条件触发 closeEvent：无修改或有修改但已确认时隐藏并返回 True；
+                # 有未保存修改且用户点「取消」时返回 False 且窗口仍在。
+                if not market.close():
+                    return False
         except Exception:
             pass
+        return True
 
     def _init_driver(self):
         """
